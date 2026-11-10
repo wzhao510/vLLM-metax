@@ -51,6 +51,30 @@ logger = init_logger(__name__)
 
 @register_quantization_config("fp8")
 class MacaFp8Config(Fp8Config):
+    def _effective_store_dtype(self) -> str | None:
+        """Resolve the routed-expert checkpoint dtype.
+
+        Some checkpoints (e.g. HY4) declare ``expert_dtype`` in
+        ``quantization_config`` instead of the ``store_dtype`` key that
+        ``Fp8Config`` reads, and rely on the model layer to interpret it.
+        Resolve lazily: the config is built before ``set_current_vllm_config``.
+        """
+        if self.store_dtype is not None:
+            return self.store_dtype
+        try:
+            from vllm.config import get_current_vllm_config
+
+            hf_config = get_current_vllm_config().model_config.hf_config
+        except Exception:
+            return None
+        quant_config = getattr(hf_config, "quantization_config", None)
+        if not isinstance(quant_config, dict):
+            return None
+        expert_dtype = quant_config.get("expert_dtype")
+        if expert_dtype in ("mxfp4", "fp4"):
+            return "mxfp4"
+        return None
+
     def get_quant_method(
         self, layer: torch.nn.Module, prefix: str
     ) -> "QuantizeMethodBase | None":
@@ -80,8 +104,8 @@ class MacaFp8Config(Fp8Config):
 
             if uses_minimax_m3_mxfp4():
                 return MiniMaxM3Mxfp4MoEMethod(layer.moe_config)
-            if self.store_dtype == "mxfp4":
-                from vllm.model_executor.layers.quantization.mxfp4 import (
+            if self._effective_store_dtype() == "mxfp4":
+                from vllm_metax.registry.quant_config.mxfp4 import (
                     Mxfp4MoEMethod,
                 )
 
