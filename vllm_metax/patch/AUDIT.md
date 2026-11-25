@@ -111,6 +111,32 @@ monkey patches.
 | `enhancement/deepseek_v41_support.py`: package export `DeepseekV4FP8Config` | **Remove redundant export patch.** Target `model_executor/layers/quantization/__init__.py` uses the V4.1 package branch only for CUDA/ROCm. MetaX registers its quantization implementation through the platform/quantization registry instead. The package assignment and activation import are absent; retain verification of the actual registered config in the registry's audit scope. |
 | `enhancement/quant_kernels/moe_align_block_size.py`: prior run-only native ABI bridge | **Remove from the active inventory; current runtime disposition needs revalidation.** An earlier run introduced a seven-argument MCOPLIB/eight-argument upstream wrapper bridge. The current tree contains neither this module nor its activation import. Its historical component/model results cannot establish current ABI compatibility, and absence alone does not prove the underlying issue was fixed. Do not retain the old appended active-patch claim. |
 
+## dev032 port sync (mx/v0.32.0-dev -> mx/v0.33.0-dev)
+
+Source branch: `dev032` tip `87b1b9cd`; reference release line:
+`origin/vLLM-metax-0.32.0_rel3.10.1`. The port review was completed against
+v0.33.0 (`4ba787ec9959e566d3b587a796dff07673324da5`). This section records
+the dev032 audit/port items that are still relevant to the v0.33.0 inventory,
+after re-checking the current tree and the matching upstream vLLM release.
+
+| Item | v0.33.0 status |
+| --- | --- |
+| `_custom_ops.gptq_gemm` new 7-argument schema | **Carried from dev032 and aligned with upstream v0.33 exllama caller.** The old MetaX wrapper with workspace arguments is incompatible with `vllm/model_executor/kernels/linear/mixed_precision/exllama.py` in v0.33.0. The new signature passes `use_exllama`, `use_v2_format` and `bit`. Remove when the native operator and fake-registration path expose the same schema without a MetaX wrapper. Runtime confirmation against the installed `torch.ops._C.gptq_gemm` ABI in the 3.10.1.3 / torch 2.13 wheel is still required before claiming GPTQ/Exllama model acceptance. |
+| `patch/enhancement/pp_kv_cache.py` empty-PP-group guard | **Superseded by native code.** `vllm_metax/v1/core/kv_cache_config_builder.py` (`MacaKVCacheConfigBuilder`) now filters only non-local tensor views while preserving global group IDs/sizing. No patch module was carried. |
+| `patch/enhancement/performance/int8_moe_eplb.py` | **Superseded by native registry method.** `CompressedTensorsW8A8Int8MoEMethod.supports_eplb` returns `True` in `vllm_metax/registry/quant_config/compressed_tensors_moe/compressed_tensors_moe_w8a8_int8.py`. No patch module was carried. |
+| DeepEP / DeepGEMM / source-packed / Mooncake early-ready port | **Already represented in v0.33.0 tree by the native MoE/DeepEP, source-packed and Mooncake early-ready implementations.** No additional patch module was imported in this sync; audit decisions for those native paths remain in their owning native modules/registry entries. |
+| DeepSeek V4.1 pipeline identities / DP-EP Engram contiguity | **Already present in v0.33.0 native model path (`models/deepseek_v41`, `models/deepseek_v4`); no patch module carried.** The historical dev032 validation log is retained as prior evidence, not as v0.33 runtime acceptance. |
+| BF16 sparse MLA trailing graph-padding `decode_seq_lens` | **Not carried.** v0.33's `v1/attention/backends/mla/flashmla_sparse.py` already keeps `row_reqs`/`decode_seq_lens` aligned with `num_decode_tokens`; the dev032 defensive zero-padding no-op hunk was omitted. Reopen only if BF16 sparse MLA decode with FULL CUDA graph regresses. |
+| post-capture warmup removal | **Not carried as a patch module.** Upstream v0.33 gates `warmup_kernels` behind `enable_jit_warmup`; the GLM4.6/7 MTP cudagraph path should be re-validated on MACA if the old illegal-access symptom appears. |
+| `triton_support/deepencoder_log2e.py` (new from updated dev032: `5611607b3`) | **Carried.** v0.33 upstream `vllm.model_executor.models.deepencoder` still references `LOG2E` directly and does not wrap it with `tl.constexpr`; the dev032 kernel body matches the v0.33 kernel signature. The patch is active through `bugfix/triton_support/__init__.py`. Runtime compile/DeepEncoder execution on MACA remains a validation obligation. |
+| qwen4_exp QSA MMA score kernels (new from updated dev032: `1d3a944d`) | **Not carried in this sync.** dev0330 already has a separate MMA-based QSA indexer (`models/qwen4_exp/metax/ops/qsa_indexer.py`); the dev032 change optimizes the memory-bounded fallback path (`qsa_indexer_fallback.py`) with opt-in `VLLM_METAX_QSA_MMA_SCORE` kernels. Decide explicitly whether the fallback path needs this performance port and validate it against the installed runtime before carrying. |
+
+No extra bugfix/enhancement patch module was added to the active activation
+chain for this sync; the only runtime diff is the `_custom_ops.gptq_gemm`
+signature update. The v0.33.0 validation and environment records remain the
+source of truth for runtime acceptance; this section only records the port
+decision and does not claim full model numerical approval.
+
 ## Shared infrastructure
 
 | Module | Purpose and repair reason | Removal condition |

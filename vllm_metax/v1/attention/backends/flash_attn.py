@@ -547,7 +547,7 @@ class FlashAttentionMetadataBuilder(AttentionMetadataBuilder[FlashAttentionMetad
         # NOTE(metax): still we don't support aot on FA3
         self.aot_schedule = False
 
-        if not is_fa_kernel_block_size_supported(self.block_size):
+        if not self._is_kernel_block_size_supported():
             raise ValueError(
                 f"Unsupported FlashAttention kernel block size {self.block_size}; "
                 f"expected a power of two of at least {FA_KERNEL_BLOCK_SIZES[0]}"
@@ -680,6 +680,16 @@ class FlashAttentionMetadataBuilder(AttentionMetadataBuilder[FlashAttentionMetad
             self.mm_prefix_query_ranges_gpu = torch.empty(
                 (max_num_tokens, 2), dtype=torch.int32, device=self.device
             )
+
+    def _is_kernel_block_size_supported(self) -> bool:
+        """Return whether the metadata builder accepts ``self.block_size``.
+
+        FlashAttention backends normally require a power-of-two kernel-facing
+        page size. Subclasses that consume manager pages directly (for example
+        Qwen4Exp QSA Triton, which gets a 16-aligned hybrid block size) may
+        override this instead of relaxing the shared validator for every backend.
+        """
+        return is_fa_kernel_block_size_supported(self.block_size)
 
     def build(
         self,
