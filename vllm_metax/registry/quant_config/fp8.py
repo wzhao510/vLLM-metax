@@ -109,6 +109,14 @@ class Fp8MoEMethod(vllm_Fp8MoEMethod):
         # Set weight key and activation key for kernel compatibility
         if self.block_quant:
             assert self.weight_block_size is not None
+            # Qwen4Exp-FP8 等 block 分片不能被 block_n 整除时，auto 不会触发
+            # 上游 padding/refine。显式切到 deep_gemm，让它走非 auto 分支。
+            if (
+                self.moe.moe_backend == "auto"
+                and self.moe.intermediate_size_per_partition % self.weight_block_size[0]
+                != 0
+            ):
+                self.moe.moe_backend = "deep_gemm"
             # Adapt the checkpoint block shape to TP sharding before
             # building the weight key.
             self.moe_block_shape, self.weight_scale_refine = (
