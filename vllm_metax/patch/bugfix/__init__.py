@@ -13,6 +13,7 @@
 
 from . import triton_support  # noqa: F401
 from . import parallel_state  # noqa: F401
+from . import pp_kv_cache_layout  # noqa: F401
 from . import int8_w8a8  # noqa: F401
 from . import tokenizer  # noqa: F401
 from . import draft_config_overrides  # noqa: F401

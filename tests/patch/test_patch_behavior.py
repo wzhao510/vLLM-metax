@@ -12,6 +12,32 @@ from vllm_metax.patch.enhancement.performance import pp_batch_balance
 from vllm_metax.patch.models.kimi_k3 import disable_gemm_rs_ar
 
 
+def test_pp_kv_cache_layout_uses_shared_stage_layout(monkeypatch):
+    from vllm.config import CacheConfig
+    from vllm.v1.engine import core
+    from vllm.v1.kv_cache_interface import KVCacheLayout
+
+    from vllm_metax.patch.bugfix import pp_kv_cache_layout
+
+    monkeypatch.delenv("VLLM_KV_CACHE_LAYOUT", raising=False)
+    config = SimpleNamespace(cache_config=CacheConfig(), kv_transfer_config=None)
+    layouts = [["BLHNC"], ["LBNHC", "LBHNC", "BLNHC", "BLHNC", "BHLNC", "LHBNC"]]
+    assert core.resolve_kv_cache_layout is pp_kv_cache_layout.resolve_kv_cache_layout
+    with pytest.raises(AssertionError, match="Workers disagree"):
+        pp_kv_cache_layout._original_resolve_kv_cache_layout(config, layouts)
+    assert core.resolve_kv_cache_layout(config, layouts) is KVCacheLayout.BLHNC
+    assert config.cache_config.kv_cache_layout == "BLHNC"
+
+
+def test_pp_kv_cache_layout_rejects_disjoint_stage_layouts():
+    from vllm.config import CacheConfig
+    from vllm.v1.engine import core
+
+    config = SimpleNamespace(cache_config=CacheConfig(), kv_transfer_config=None)
+    with pytest.raises(ValueError, match="No KV cache layout satisfies"):
+        core.resolve_kv_cache_layout(config, [["BLHNC"], ["LBNHC"]])
+
+
 def test_pp_balance_transforms_target_schedule():
     lines, _ = inspect.getsourcelines(pp_batch_balance._original_schedule)
     tree = ast.parse(textwrap.dedent("".join(lines)))
@@ -67,9 +93,7 @@ def test_pp_balance_defers_excess_decodes_without_starvation():
         (None, "use_v2_model_runner", False),
     ],
 )
-def test_pp_balance_scope_rejects_incompatible_configuration(
-    section, attribute, value
-):
+def test_pp_balance_scope_rejects_incompatible_configuration(section, attribute, value):
     config = SimpleNamespace(
         parallel_config=SimpleNamespace(
             pipeline_parallel_size=2,
