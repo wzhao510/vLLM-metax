@@ -1,0 +1,73 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.11, pytest-8.4.1, pluggy-1.7.0 -- /opt/conda/bin/python3
+cachedir: .pytest_cache
+rootdir: /workspace/vllm/code/src/auto_pd_test
+plugins: anyio-4.16.0, platformdirs-4.14.9
+collecting ... collected 1 item
+
+mooncake/test_mooncake_1p2d_tp2.py::test_mooncake_pd_round_robin 
+[Setup] Starting Mooncake 1P2D Cluster (TP=2)...
+[Setup] Logs will be saved to: /tmp/pytest-of-root/pytest-4/mooncake_1p2d_tp20
+-> Launching Prefiller (Port 7100, Mooncake 8998)...
+-> Launching Decoder 1 (Port 7200, Mooncake 8999)...
+-> Launching Decoder 2 (Port 7201, Mooncake 9000)...
+Waiting for vLLM instances to initialize...
+-> Launching Proxy on Port 9487...
+[Setup] Cluster is READY!
+
+[Req #1] Sending: '10 + 10 = ?'
+[Req #1 Result] 
+
+[Req #2] Sending: '1 + 2 = ?'
+[Req #2 Result] 
+FAILED
+[Teardown] Cleaning up processes...
+decoder1 (pgid=3751176) did not exit on SIGTERM, sending SIGKILL to its process group.
+decoder2 (pgid=3751177) did not exit on SIGTERM, sending SIGKILL to its process group.
+GPU 0: 62.0/63.6 GiB free, proceeding.
+GPU 1: 62.0/63.6 GiB free, proceeding.
+GPU 2: 62.0/63.6 GiB free, proceeding.
+GPU 3: 62.0/63.6 GiB free, proceeding.
+GPU 4: 62.0/63.6 GiB free, proceeding.
+GPU 5: 62.0/63.6 GiB free, proceeding.
+[Teardown] Done.
+
+
+=================================== FAILURES ===================================
+_________________________ test_mooncake_pd_round_robin _________________________
+
+cluster_1p2d_mooncake = None
+
+    def test_mooncake_pd_round_robin(cluster_1p2d_mooncake):
+        test_cases = [
+            {"prompt": "10 + 10 = ?", "expect": "20"},
+            {"prompt": "1 + 2 = ?", "expect": "3"},
+        ]
+    
+        failures = []
+    
+        for i, case in enumerate(test_cases):
+            req_id = i + 1
+            success, result = send_chat_request(req_id, case["prompt"])
+    
+            if not success:
+                failures.append(f"Req #{req_id} Failed: {result}")
+            elif case["expect"].lower() not in result.lower():
+                failures.append(f"Req #{req_id} Content Error. Expected '{case['expect']}', Got: '{result}'")
+            else:
+                print(f"Req #{req_id} Passed")
+    
+            time.sleep(2.0)
+    
+        if failures:
+>           pytest.fail("\n".join(failures))
+E           Failed: Req #1 Content Error. Expected '20', Got: ''
+E           Req #2 Content Error. Expected '3', Got: ''
+
+mooncake/test_mooncake_1p2d_tp2.py:217: Failed
+- generated xml file: /workspace/vllm/code/src/auto_pd_test/artifacts/test_runs/20261130_194922/mooncake__test_mooncake_1p2d_tp2.py/junit.xml -
+=========================== short test summary info ============================
+FAILED mooncake/test_mooncake_1p2d_tp2.py::test_mooncake_pd_round_robin - Failed: Req #1 Content Error. Expected '20', Got: ''
+Req #2 Content Error. Expected '3', Got: ''
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+======================== 1 failed in 184.72s (0:03:04) =========================
