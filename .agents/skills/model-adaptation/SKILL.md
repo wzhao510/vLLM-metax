@@ -93,6 +93,8 @@ mixed batches, compression/SWA, MTP/DSpark and inverse RoPE/grouped projection c
 
 ## Establish model contracts
 
+Apply the [MetaX sparse indexer K cache specification](../../../vllm_metax/models/AGENT.md) when adapting an indexer.
+
 - Read the actual checkpoint variant's official config. Map backbone and draft/MTP
   layers separately; verify indexed arrays after platform/speculative rewrites.
 - Distinguish checkpoint, runtime weight, activation, attention-cache and indexer-cache

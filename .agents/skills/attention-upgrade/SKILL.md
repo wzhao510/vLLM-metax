@@ -68,6 +68,8 @@ until the selected MetaX entry point implements its replacement.
 
 ## Quantized cache and split forwards
 
+Apply the [MetaX sparse indexer K cache specification](../../../vllm_metax/models/AGENT.md) when adapting an indexer.
+
 Treat attention KV cache and indexer cache as separate contracts. For each supported
 format compare upstream and MetaX logical/physical dtype, scale representation and
 placement, block byte layout, padding/alignment, token/head/page strides and index units.
