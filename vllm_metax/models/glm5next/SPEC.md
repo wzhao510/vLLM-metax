@@ -59,9 +59,9 @@ The target top-k width contract remains `round_up(index_topk + index_kpool -
 - A pool is `index_kpool` consecutive token keys. The INT8 path applies
   Hadamard-128 rotation, materializes BF16, then uses symmetric INT8
   round-half-away-from-zero.
-- The incomplete tail is stored in a separate BF16 tail cache
-  `[pools, kpool, 128]`. Main KV pages follow the configured attention block
-  size and allocator-provided block stride.
+- Unpooled keys and gate scores use a separate BF16 tail cache with shape
+  `[num_blocks, 2, ring_size, head_dim]`. Main KV pages follow the configured
+  attention block size and allocator-provided block stride.
 - For the GLM-5.3 sample the top-k buffer width is `round_up(2048 + 4 - 1,
   128) == 2176`; entries are `int32`. Decode retains `kpool-1` tail columns
   after the logical top-k history.
@@ -86,7 +86,8 @@ The target top-k width contract remains `round_up(index_topk + index_kpool -
   Gather any sequence-parallel shards before PP transport so the next stage
   can shard the complete token axis again.
 - MTP uses the same sparse top-k buffer contract and cache-position units.
-  The INT8 and BF16 indexers address the tail buffer using its ring size.
+  All decode formats share validation of slot mappings and tail ring size.
+  The indexer query dtype selects the format-specific cache writer.
   The pool size still defines compression boundaries. Speculative tokens use
   the extra ring slots so later drafts preserve the keys needed for retries.
 - Sequence/context-parallel exchange reserves transient rows before top-k

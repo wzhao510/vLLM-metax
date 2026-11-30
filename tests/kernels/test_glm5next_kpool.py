@@ -4,12 +4,7 @@
 import pytest
 import torch
 
-from vllm_metax.models.glm5next.metax.kpool_bf16 import (
-    kpool_decode_update_and_maybe_write_cache_bf16,
-)
-from vllm_metax.models.glm5next.metax.kpool_int8 import (
-    kpool_decode_update_and_maybe_write_cache_int8,
-)
+from vllm_metax.models.glm5next.metax.utils import kpool_decode_update
 
 
 @pytest.mark.requires_maca
@@ -21,10 +16,10 @@ def test_kpool_decode_replays_pool_at_speculative_tail_boundary(device, cache_fo
     tail = torch.zeros((2, 2, ring_size, head_dim), device=device, dtype=torch.bfloat16)
     ape = torch.zeros((pool_size, head_dim), device=device, dtype=torch.float32)
     if cache_format == "bf16":
-        update = kpool_decode_update_and_maybe_write_cache_bf16
+        query_dtype = torch.bfloat16
         cache = torch.zeros((1, 2, head_dim), device=device, dtype=torch.bfloat16)
     else:
-        update = kpool_decode_update_and_maybe_write_cache_int8
+        query_dtype = torch.int8
         cache = torch.zeros((1, 2, head_dim + 4), device=device, dtype=torch.uint8)
 
     def decode(values, positions, pool_slots):
@@ -32,7 +27,7 @@ def test_kpool_decode_replays_pool_at_speculative_tail_boundary(device, cache_fo
         key = key[None, :, None].expand(1, -1, head_dim).contiguous()
         positions = torch.tensor([positions], device=device, dtype=torch.int32)
         tail_slots = ring_size + positions % ring_size
-        update(
+        kpool_decode_update(
             cache,
             tail,
             tail_slots,
@@ -43,6 +38,8 @@ def test_kpool_decode_replays_pool_at_speculative_tail_boundary(device, cache_fo
             positions,
             pool_size,
             head_dim,
+            query_dtype=query_dtype,
+            round_fp8_scale=True,
         )
 
     decode([1, 2, 3, 4, 100, 200], [4, 5, 6, 7, 8, 9], [-1, -1, -1, 0, -1, -1])
@@ -58,3 +55,35 @@ def test_kpool_decode_replays_pool_at_speculative_tail_boundary(device, cache_fo
     expected = torch.zeros(head_dim, device=device)
     expected[0] = 5 * head_dim**0.5
     torch.testing.assert_close(actual, expected, atol=0.25, rtol=0)
+
+
+@pytest.mark.parametrize("query_dtype", [torch.bfloat16, torch.int8, torch.float8_e4m3fn])
+@pytest.mark.parametrize("ring_size, num_slots", [(5, 1), (8, 2)])
+def test_kpool_decode_rejects_invalid_metadata(query_dtype, ring_size, num_slots):
+    head_dim = 128
+    is_bf16 = query_dtype == torch.bfloat16
+    cache_dtype = torch.bfloat16 if is_bf16 else torch.uint8
+    cache_width = head_dim if is_bf16 else head_dim + 4
+    cache = torch.empty((1, 2, cache_width), dtype=cache_dtype)
+    tail = torch.empty((2, 2, ring_size, head_dim), dtype=torch.bfloat16)
+    key = torch.zeros((1, 1, head_dim), dtype=torch.bfloat16)
+    ape = torch.zeros((4, head_dim), dtype=torch.float32)
+    positions = torch.zeros((1, 1), dtype=torch.int32)
+    tail_slots = torch.zeros((1, num_slots), dtype=torch.int32)
+
+    error = "Expected tail_slot_mapping" if ring_size == 8 else "Expected tail ring size"
+    with pytest.raises(ValueError, match=error):
+        kpool_decode_update(
+            cache,
+            tail,
+            tail_slots,
+            key,
+            torch.zeros_like(key),
+            ape,
+            positions,
+            positions,
+            4,
+            head_dim,
+            query_dtype=query_dtype,
+            round_fp8_scale=True,
+        )

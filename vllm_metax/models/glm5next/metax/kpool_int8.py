@@ -13,7 +13,10 @@ import torch
 
 from vllm.triton_utils import tl, triton
 
-from vllm_metax.models.glm5next.metax.ops.kpool_compress import _hadamard128
+from vllm_metax.models.glm5next.metax.ops.kpool_compress import (
+    _hadamard128,
+    _validate_kpool_decode_inputs,
+)
 
 
 @triton.jit
@@ -420,45 +423,20 @@ def kpool_decode_update_and_maybe_write_cache_int8(
     _validate_int8_cache(kv_cache, head_dim)
     if head_dim != 128:
         raise ValueError(f"INT8 kpool requires head_dim=128, got {head_dim}")
-    if tail_kv_cache.dtype != torch.bfloat16:
-        raise TypeError(f"INT8 kpool requires BF16 tail, got {tail_kv_cache.dtype}")
-    if key.ndim != 3 or key.shape[2] != head_dim:
-        raise ValueError(f"Expected key [B, N, {head_dim}], got {key.shape}")
-    if key.dtype != torch.bfloat16 or slot_score.dtype != torch.bfloat16:
-        raise TypeError("INT8 kpool requires BF16 key and slot_score inputs")
-    if slot_score.shape != key.shape:
-        raise ValueError("slot_score must have the same shape as key")
-
-    num_requests, next_n, _ = key.shape
-    if num_requests == 0 or next_n == 0:
+    sizes = _validate_kpool_decode_inputs(
+        tail_kv_cache,
+        tail_slot_mapping,
+        key,
+        slot_score,
+        ape,
+        slot_mapping,
+        positions,
+        pool_size,
+        head_dim,
+    )
+    if sizes is None:
         return
-    if (
-        tail_kv_cache.ndim != 4
-        or tail_kv_cache.shape[1] != 2
-        or tail_kv_cache.shape[3] != head_dim
-    ):
-        raise ValueError(
-            "Expected tail cache [num_blocks, 2, ring_size, head_dim], got "
-            f"{tail_kv_cache.shape}"
-        )
-    ring_size = tail_kv_cache.shape[2]
-    if ring_size < pool_size or ring_size % pool_size != 0:
-        raise ValueError(
-            f"Expected tail ring size to be a multiple of pool size {pool_size}, "
-            f"got {ring_size}"
-        )
-    expected_shape = (num_requests, next_n)
-    for name, tensor in (
-        ("tail_slot_mapping", tail_slot_mapping),
-        ("slot_mapping", slot_mapping),
-        ("positions", positions),
-    ):
-        if tensor.shape != expected_shape:
-            raise ValueError(f"Expected {name} {expected_shape}, got {tensor.shape}")
-    if ape.shape != (pool_size, head_dim) or ape.dtype != torch.float32:
-        raise ValueError(
-            f"Expected FP32 APE [{pool_size}, {head_dim}], got {ape.shape}"
-        )
+    num_requests, next_n, ring_size = sizes
 
     tail_slot_mapping = tail_slot_mapping.contiguous()
     slot_mapping = slot_mapping.contiguous()
