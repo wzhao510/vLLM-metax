@@ -52,6 +52,7 @@ EXPECTED_REGISTRATIONS = {
         "vllm_metax.models.glm5next",
         "Glm5NextForConditionalGeneration",
     ),
+    "Glm5NextMTPModel": ("vllm_metax.models.glm5next", "Glm5NextMTP"),
     "MiniMaxM3SparseForCausalLM": (
         "vllm_metax.models.minimax_m3",
         "MiniMaxM3SparseForCausalLM",

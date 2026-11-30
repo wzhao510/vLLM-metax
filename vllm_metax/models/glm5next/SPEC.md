@@ -3,7 +3,8 @@
 ## 1. Identity and scope
 
 - Registered architectures: `Glm5NextForCausalLM`,
-  `Glm5NextForConditionalGeneration`.
+  `Glm5NextForConditionalGeneration`, and `Glm5NextMTPModel`.
+  The draft uses the local decoder and MetaX K-pool indexer.
 - Target vLLM `v0.33.0`,
   `4ba787ec9959e566d3b587a796dff07673324da5`; prior vLLM `v0.32.0`.
 - Scope includes the text backbone, vision tower/processor, KDA hybrid
@@ -85,6 +86,9 @@ The target top-k width contract remains `round_up(index_topk + index_kpool -
   Gather any sequence-parallel shards before PP transport so the next stage
   can shard the complete token axis again.
 - MTP uses the same sparse top-k buffer contract and cache-position units.
+  The INT8 and BF16 indexers address the tail buffer using its ring size.
+  The pool size still defines compression boundaries. Speculative tokens use
+  the extra ring slots so later drafts preserve the keys needed for retries.
 - Sequence/context-parallel exchange reserves transient rows before top-k
   exchange and uses `cache_interleave_size / index_kpool` for pool units.
 
