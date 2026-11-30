@@ -38,12 +38,20 @@ The target top-k width contract remains `round_up(index_topk + index_kpool -
   4096, 64 Q/KV heads, QK/V dimensions 256, 288 routed experts, eight active
   experts, one shared expert, `index_topk=2048`, and `index_kpool=4`.
 - Runtime activation/weight quantization is compressed-tensors W8A8.
+- For dynamic per-token W8A8, KDA linears honor the checkpoint exclusions.
+  The merged q/k/v/b/f_a/g_a projection loads six per-channel weight scales
+  through the same TP mapping as its weights, with f_a and g_a replicated.
+  f_b, g_b, and o use their own checkpoint quantization schemes. The KDA
+  convolutions retain FP32 weights. Other checkpoint formats keep the
+  existing unquantized KDA linears.
 - Preserve fused routing, shared experts, KDA convolution/state mappings,
   multimodal projection, checkpoint names, and post-load repacking.
 - C500 executes BF16/INT8. FP8/FP4 branches are source-reviewed but unverified.
 
 ## 5. Attention and indexer cache
 
+- INT8 indexer prefill uses DeepGEMM's `maca_c` backend. The prefill metadata
+  builder creates versioned window bounds once per chunk for reuse across layers.
 - Sparse K-pool pages store all 128-byte INT8 quantized rows first and one
   FP32 scale per row after the value region. Rows are their pool slots in
   stored-state units.

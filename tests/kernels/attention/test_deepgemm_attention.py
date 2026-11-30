@@ -4,6 +4,7 @@
 import pytest
 import torch
 
+from vllm_metax.utils.deep_gemm import int8_mqa_logits
 from vllm_metax.v1.attention.ops.bf16_mqa_logits import bf16_mqa_logits
 
 pytestmark = pytest.mark.requires_maca
@@ -59,3 +60,33 @@ def test_bf16_indexer_logits_match_masked_reference(
         assert actual[~valid].isneginf().all()
     else:
         assert (actual[~valid] == 0).all()
+
+
+@pytest.mark.parametrize("window_size", [47, 221])
+@pytest.mark.parametrize("clean_logits", [False, True])
+@torch.inference_mode()
+def test_int8_prefill_logits_accept_inference_window_bounds(
+    device, clean_logits, window_size
+):
+    pytest.importorskip("deep_gemm")
+    torch.manual_seed(0)
+    num_rows, heads, head_dim, num_keys = 32, 32, 128, 256
+    q = torch.randint(
+        -1, 2, (num_rows, heads, head_dim), device=device, dtype=torch.int8
+    )
+    k = torch.randint(-1, 2, (num_keys, head_dim), device=device, dtype=torch.int8)
+    scales = torch.full((num_keys,), 1 / 64, device=device, dtype=torch.float32)
+    weights = torch.full((num_rows, heads), 1 / heads, device=device, dtype=torch.float32)
+    starts = torch.arange(num_rows, device=device, dtype=torch.int32)
+    ends = starts + window_size
+    assert torch.is_inference(starts) and torch.is_inference(ends)
+
+    actual = int8_mqa_logits(q, (k, scales), weights, starts, ends, clean_logits)
+
+    scores = torch.einsum("qhd,kd->qhk", q.float(), k.float())
+    expected = (scores.relu() * weights[..., None]).sum(dim=1) * scales
+    columns = torch.arange(num_keys, device=device)
+    valid = (columns >= starts[:, None]) & (columns < ends[:, None])
+    torch.testing.assert_close(actual[valid], expected[valid], atol=1e-4, rtol=1e-5)
+    if clean_logits:
+        assert actual[~valid].isneginf().all()

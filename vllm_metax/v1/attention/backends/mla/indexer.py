@@ -1900,8 +1900,11 @@ def build_prefill_chunk_metadata(
         f"{total_query_len} tokens; the metadata tail would stay uninitialized"
     )
 
-    cu_seq_len_ks = torch.empty(output_query_len, dtype=torch.int32, device=device)
-    cu_seq_len_ke = torch.empty(output_query_len, dtype=torch.int32, device=device)
+    # NOTE(metax): This would be consumed by deep_gemm maca_c backend
+    # which requires tensor version across layers.
+    with torch.inference_mode(False):
+        cu_seq_len_ks = torch.empty(output_query_len, dtype=torch.int32, device=device)
+        cu_seq_len_ke = torch.empty(output_query_len, dtype=torch.int32, device=device)
 
     if pcp_plan is not None:
         row_start_cu = pcp_plan.row_start_cu
