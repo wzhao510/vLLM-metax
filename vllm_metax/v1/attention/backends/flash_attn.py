@@ -1083,6 +1083,13 @@ class FlashAttentionImpl(AttentionImpl):
     can_return_lse_for_decode: bool = True
     supports_dcp: bool = True
 
+    _flash_attn_varlen = staticmethod(flash_attn_varlen_func)
+
+    def _split_kv_cache(
+        self, kv_cache: torch.Tensor
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        return kv_cache.transpose(1, 2).split(self.head_size, dim=-1)
+
     def __init__(
         self,
         num_heads: int,
@@ -1363,7 +1370,7 @@ class FlashAttentionImpl(AttentionImpl):
             )
 
         # (B, H, N, 2*D) -> ((B, N, H, D), (B, N, H, D))
-        key_cache, value_cache = kv_cache.transpose(1, 2).split(self.head_size, dim=-1)
+        key_cache, value_cache = self._split_kv_cache(kv_cache)
         # Fix degenerate strides on size-1 dims (e.g. num_kv_heads=1 with TP).
         # FA3/4 on H100+ uses TMA, which requires ≥16-byte stride alignment.
         # See vllm.utils.torch_utils.canonicalize_singleton_dim_strides.
@@ -1497,7 +1504,7 @@ class FlashAttentionImpl(AttentionImpl):
                         )
                     else:
                         output[split_decode_num_tokens:num_actual_tokens] = (
-                            flash_attn_varlen_func(
+                            self._flash_attn_varlen(
                                 q=query[split_decode_num_tokens:num_actual_tokens],
                                 k=key_cache,
                                 v=value_cache,
@@ -1603,7 +1610,7 @@ class FlashAttentionImpl(AttentionImpl):
                         value=0,
                     ).cumsum(dim=0, dtype=torch.int32)
 
-                    output[:num_actual_tokens] = flash_attn_varlen_func(
+                    output[:num_actual_tokens] = self._flash_attn_varlen(
                         q=query[:num_actual_tokens],
                         k=key_cache,
                         v=value_cache,
@@ -1638,7 +1645,7 @@ class FlashAttentionImpl(AttentionImpl):
         # Scatter write into the KV cache using slot_mapping indices.
         # No TMA kernel is invoked here, so stride canonicalization is not needed.
         # (B, H, N, 2*D) -> ((B, N, H, D), (B, N, H, D))
-        key_cache, value_cache = kv_cache.transpose(1, 2).split(self.head_size, dim=-1)
+        key_cache, value_cache = self._split_kv_cache(kv_cache)
 
         # Reshape the input keys and values and store them in the cache.
         # Skip this if sharing KV cache with an earlier attention layer.
@@ -1690,7 +1697,7 @@ class FlashAttentionImpl(AttentionImpl):
             list(self.sliding_window) if self.sliding_window is not None else None
         )
         if attn_metadata.max_dcp_context_kv_len == 0:
-            query_attn_out, _ = flash_attn_varlen_func(
+            query_attn_out, _ = self._flash_attn_varlen(
                 q=query,
                 k=key,
                 v=value,
@@ -1787,7 +1794,7 @@ class FlashAttentionImpl(AttentionImpl):
                     fa_version=3,
                 )
             else:
-                context_result, context_lse = flash_attn_varlen_func(
+                context_result, context_lse = self._flash_attn_varlen(
                     q=query_across_dcp,
                     k=key_cache,
                     v=value_cache,
@@ -1818,7 +1825,7 @@ class FlashAttentionImpl(AttentionImpl):
         )
         context_lse_cor = context_lse_cor.transpose(0, 1).contiguous()
 
-        query_attn_out, query_lse = flash_attn_varlen_func(
+        query_attn_out, query_lse = self._flash_attn_varlen(
             q=query,
             k=key,
             v=value,
@@ -1891,7 +1898,7 @@ class FlashAttentionImpl(AttentionImpl):
             list(self.sliding_window) if self.sliding_window is not None else None
         )
         num_actual_tokens = attn_metadata.num_actual_tokens
-        output[:num_actual_tokens] = flash_attn_varlen_func(
+        output[:num_actual_tokens] = self._flash_attn_varlen(
             q=query,
             k=key,
             v=value,

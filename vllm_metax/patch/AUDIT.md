@@ -1,3 +1,8 @@
+<!--
+SPDX-License-Identifier: Apache-2.0
+2026 - Modified by MetaX Integrated Circuits (Shanghai) Co., Ltd. All Rights Reserved.
+-->
+
 # Runtime patch audit — vLLM 0.33.0
 
 Reviewed upstream target: **v0.33.0**
@@ -80,6 +85,19 @@ templates are not imported by the activation chain.
 
 ## Model patches
 
+Step5's private CSA cache uses `models/step5_summary_cache.py`. It binds
+after the owner attention cache and follows scheduler block zeroing and
+copy-on-write in both runners. Remove the patch when the framework exposes
+owner-linked side storage with the same lifecycle.
+
+Step5 P/D uses `models/step5_handoff.py` with Model Runner V2. Its connector
+wrapper runs the handoff after metadata binding and supplies the reordered
+batch rows, CPU token counts and complete request block tables.
+The wrappers activate through `models/__init__.py`, scope execution to Step5
+P/D connectors with a registered handoff, and leave graph capture outside the
+restore. Remove them when vLLM exposes the corresponding pre-forward connector
+hook with batch layout.
+
 Model ownership takes priority over bugfix/enhancement/performance intent.
 These packages are imported eagerly; model directory placement does not scope
 a replacement automatically. Shared wrappers remain in the shared categories.
@@ -109,6 +127,8 @@ monkey patches.
 | `bugfix/qwen/qwen4_exp.py`: `kernel_warmup`; retired `_CONFIG_REGISTRY` override | **Migrate warmup; remove patch and activation import.** `models/qwen4_exp/metax/warmup.py` now implements an upstream `VllmJitKernel` provider. The MetaX QSA metadata builder records raw/aligned block-table widths; `Qwen4ExpQSAAttention.__init__` registers the layer while either runner activates `JitWarmupRegistry` during model loading. At warmup, the provider reads the now-bound cache and creates immutable shape/stride/dtype, query-head and selection-width keys. The default KV binding method is unchanged. The upstream warmup entry owns the JIT switch and `process_local_only` behavior; no model scan or global replacement remains. Equal layouts deduplicate through the registry. Compile-only meta tensors preserve real allocation strides without allocating another KV cache. The production fallback indexer retains on-demand JIT. Transformers continues to own config validation and normalization; the obsolete config override stays removed. Registration and real compile checks are recorded in [the migration report](../../.metax-upgrade/patch-review-20261103/QSA_REGISTRY.md); they do not establish checkpoint, graph or model numerical correctness. |
 | `bugfix/minimax_m3/video_processor_preprocess.py`: `MiniMaxM3VLVideoProcessor._preprocess` | **Remove.** Target commit `b558f160a2c0abcb5902acc3c91a14c38a4af173` removes the required `do_convert_rgb` argument in `transformers_utils/processors/minimax_m3.py`. Transformers owns RGB conversion before this call. The shim's removal condition is met; its activation import is gone and callers use the upstream class method directly. The isolated retirement probe does not establish full video-model correctness. |
 | `enhancement/engram_config.py`: `EngramConfig.verify_model_config` | **Remove.** Target `config/engram.py` no longer restricts model verification to CUDA/ROCm, so OOT acceptance needs no platform-check override. Preserve native model/parallel validation and shared-memory/THP configuration handling. The removal condition is met and the activation import is gone; this does not prove the separate Engram execution implementation. |
+| Step5 runtime replacement of upstream FlashAttention | **Remove.** Step5's backend supplies its own KV splitter and FA adapter via the MetaX implementation. The common platform FA patch keeps its original behavior. |
+| `bugfix/__init__.py`: process-wide FP8 scale inversion | **Remove.** Target v0.33 uses `weight_scale_inv` as the block-scale parameter name. The experiment scanned all floating-point parameters by suffix and changed their values across models. The activation and the duplicate quantization registry wrapper are removed. |
 | `enhancement/quant_kernels/mxfp8_kernel.py`: OOT MXFP8 candidate registration | **Migrate.** Use target `register_linear_kernel(..., PlatformEnum.OOT, "mxfp8")` through `vllm_metax/registry/linear_kernels/mxfp8.py`, imported by the registry initializer after `_ensure_global_patch()`. The private-table patch/import is absent. OOT registration remains necessary; kernel correctness is a registry obligation. |
 | `enhancement/deepseek_v41_support.py`: package export `DeepseekV4FP8Config` | **Remove redundant export patch.** Target `model_executor/layers/quantization/__init__.py` uses the V4.1 package branch only for CUDA/ROCm. MetaX registers its quantization implementation through the platform/quantization registry instead. The package assignment and activation import are absent; retain verification of the actual registered config in the registry's audit scope. |
 | `enhancement/quant_kernels/moe_align_block_size.py`: prior run-only native ABI bridge | **Remove from the active inventory; current runtime disposition needs revalidation.** An earlier run introduced a seven-argument MCOPLIB/eight-argument upstream wrapper bridge. The current tree contains neither this module nor its activation import. Its historical component/model results cannot establish current ABI compatibility, and absence alone does not prove the underlying issue was fixed. Do not retain the old appended active-patch claim. |

@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 # 2026 - Modified by MetaX Integrated Circuits (Shanghai) Co., Ltd. All Rights Reserved.
+from types import SimpleNamespace
+
 import pytest
 import torch
 
@@ -9,6 +11,7 @@ from vllm.v1.attention.backends.utils import resolve_kv_cache_layout
 from vllm.v1.core.kv_cache_config_builder import get_kv_cache_config_builder
 from vllm.v1.core.kv_cache_planning import (
     DefaultKVCacheConfigBuilder,
+    _pool_bytes_per_block,
     _project_kv_cache_groups_to_worker,
 )
 from vllm.v1.kv_cache_interface import (
@@ -17,7 +20,13 @@ from vllm.v1.kv_cache_interface import (
     UniformTypeKVCacheSpecs,
 )
 
-from vllm_metax.v1.core.kv_cache_config_builder import MacaKVCacheConfigBuilder
+from vllm_metax.models.step5.kv_cache_config import (
+    Step5CSAOwnerSpec,
+    Step5KVCacheConfigBuilder,
+)
+from vllm_metax.v1.core.kv_cache_config_builder import (
+    MacaKVCacheConfigBuilder,
+)
 
 
 # Adapted from vLLM v0.33.0 tests/v1/core/test_kv_cache_config_builder.py.
@@ -71,3 +80,22 @@ def test_plugin_builder_filters_remote_tensor_views(local_names):
     ]
     for tensor in actual.kv_cache_tensors:
         assert tensor.block_stride == len(local_names) * local.page_size_bytes
+
+
+def test_step5_csa_budget_preserves_owner_group_geometry():
+    config = VllmConfig(cache_config=CacheConfig(block_size=16))
+    config.model_config = SimpleNamespace(supports_kv_cache_grouping=False)
+    geometry = dict(block_size=16, num_kv_heads=1, head_size=192, dtype=torch.uint8)
+    dense = FullAttentionSpec(**geometry)
+    owner = Step5CSAOwnerSpec(**geometry)
+    resolve_kv_cache_layout(config, [["BLNHC"]], [dense, owner])
+    builder = Step5KVCacheConfigBuilder()
+    groups = builder.get_kv_cache_groups(config, {"dense": dense, "owner": owner})
+    assert len(groups) == 1
+    assert groups[0].kv_cache_spec.block_size == 16
+    assert builder._get_pool_bytes_per_block(config, groups) == (
+        _pool_bytes_per_block(config, groups) + 2 * (256 + 4)
+    )
+    planned = builder.get_kv_cache_config_from_groups(config, groups, num_blocks=17)
+    assert planned.num_blocks == 17
+    assert planned.needs_kv_cache_zeroing
