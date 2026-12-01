@@ -4,30 +4,30 @@
 # Metax PyPI source
 --extra-index-url https://repos.metax-tech.com/r/maca-pypi/simple
 
-apex==0.1+metax3.10.1.3torch2.13
-block_sparse_attn==0.0.2+metax3.10.1.3torch2.13
-torch==2.13.0+metax3.10.1.3
-torchaudio==2.4.1+metax3.10.1.3torch2.13
-torchcodec==0.6.0+metax3.10.1.3torch2.13
-torchvision==0.25.0+metax3.10.1.3torch2.13
-triton==3.6.0+metax3.10.1.3torch2.13
+apex==0.1+metax3.10.2.6torch2.10
+block_sparse_attn==0.0.2+metax3.10.2.6torch2.10
+torch==2.10.0+metax3.10.2.6
+torchaudio==2.4.1+metax3.10.2.6torch2.10
+torchcodec==0.6.0+metax3.10.2.6torch2.10
+torchvision==0.25.0+metax3.10.2.6torch2.10
+triton==3.6.0+metax3.10.2.6torch2.10
 
-causal_conv1d==1.5.4+metax3.10.1.3torch2.13
-dropout_layer_norm==0.1+metax3.10.1.3torch2.13
+causal_conv1d==1.5.4+metax3.10.2.6torch2.10
+dropout_layer_norm==0.1+metax3.10.2.6torch2.10
 
 # attention
-flash_attn==2.6.3+metax3.10.1.3torch2.13
-flash_attn_3==3.0.0+metax3.10.1.3torch2.13
-flash_mla==1.0.1+metax3.10.1.3torch2.13
-flashinfer==0.2.6+metax3.10.1.3torch2.13
-fused_dense_lib==2.6.3+metax3.10.1.3torch2.13
-mamba_ssm==2.2.4+metax3.10.1.3torch2.13
-mctlassEx==0.1.1+metax3.10.1.3torch2.13
+flash_attn==2.6.3+metax3.10.2.6torch2.10
+flash_attn_3==3.0.0+metax3.10.2.6torch2.10
+flash_mla==1.0.1+metax3.10.2.6torch2.10
+flashinfer==0.2.6+metax3.10.2.6torch2.10
+fused_dense_lib==2.6.3+metax3.10.2.6torch2.10
+mamba_ssm==2.2.4+metax3.10.2.6torch2.10
+mctlassEx==0.1.1+metax3.10.2.6torch2.10
 
-rotary_emb==0.1+metax3.10.1.3torch2.13
-xentropy_cuda_lib==0.1+metax3.10.1.3torch2.13
+rotary_emb==0.1+metax3.10.2.6torch2.10
+xentropy_cuda_lib==0.1+metax3.10.2.6torch2.10
 
-deep_ep==1.0.0+giteb26ed5torch2.13
+deep_ep==1.0.0+metax3.10.2.2torch2.10
 
 
 #mcpy==12.0.0+maca3.10.0.27
@@ -35,14 +35,14 @@ deep_ep==1.0.0+giteb26ed5torch2.13
 apache-tvm-ffi==0.1.11+maca
 tilelang==0.1.13+maca
 
-deep_gemm==0.5.0+maca0.0.0.0torch2.13
-mcoplib==0.4.17+gd741619.maca3.10.1.11.torch2.13
+deep_gemm==0.5.0+maca3.10.2.2torch2.10
+mcoplib==0.4.17+g1369044.maca3.10.0.27.torch2.10
 
-lmcache==0.5.4+maca3.10.1.0
-mixl==1.0.0+metax3.10.1.1
-mooncake-transfer-engine==0.3.12+g8a49a3.d20261111.maca3.10.1.5
+lmcache==0.5.4+maca3.10.2.1
+mixl==1.0.0+metax3.10.2.2
+mooncake-transfer-engine==0.3.12+gee425f.d20261117.maca3.10.2.1
 
 maca-python==0.0.1
-maca-tile==1.3.0+metax3.10.1.3torch2.13
+maca-tile==1.3.0+metax3.10.2.6torch2.10
 
 # uv pip install -r requirements/maca.txt -c requirements/constraints.txt  --index-strategy unsafe-best-match --extra-index-url https://repos.metax-tech.com/r/maca-pypi/simple --trusted-host repos.metax-tech.com --dry-run
