@@ -14,8 +14,7 @@ exec vllm serve "$model_dir" \
   --tool-call-parser glm47 \
   --enable-auto-tool-choice \
   --reasoning-parser glm47 \
-  --speculative-config '{"method":"mtp","num_speculative_tokens":3}' \
-  --async-scheduling \
+  --speculative-config '{"method":"mtp","num_speculative_tokens":5}' \
   "$@"
 
 # vllm bench serve --backend vllm --model /workspace/vLLM-metax/tools/models/Sage-S2.1-Flash-dummy-3layers \

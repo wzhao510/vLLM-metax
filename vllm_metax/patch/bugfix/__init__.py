@@ -11,6 +11,7 @@
 #     extension points.
 # -----------------------------------------------------------------------------
 
+from . import MRV2  # noqa: F401
 from . import triton_support  # noqa: F401
 from . import parallel_state  # noqa: F401
 from . import pp_kv_cache_layout  # noqa: F401
