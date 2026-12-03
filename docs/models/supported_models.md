@@ -105,6 +105,14 @@ The FA2 range applies to equal QK/V head sizes in packed and paged attention.
 Paged FA2 uses the Triton KV cache writer for head sizes below 32.
 All three rows also support the QK/V pair 192/128.
 
+## Qwen MXFP4 routed experts
+
+For Qwen MoE checkpoints using the Qwen3.5 text architecture, setting
+`expert_dtype` to `fp4` in the checkpoint text configuration selects
+group-32 MXFP4 routed experts alongside FP8 linears. This expert loader
+uses BF16 activations, validates local gate, up and down shards, and
+preserves the packed weights and E8M0 scale bytes.
+
 ## mHC prenorm GEMM
 
 Set `VLLM_METAX_TF32_HC_PRENORM_GEMM_IMPL_MCTLASSEX=1` to request the

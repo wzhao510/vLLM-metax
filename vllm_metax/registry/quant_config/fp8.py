@@ -104,6 +104,13 @@ class MacaFp8Config(Fp8Config):
 
             if uses_minimax_m3_mxfp4():
                 return MiniMaxM3Mxfp4MoEMethod(layer.moe_config)
+            from vllm_metax.registry.quant_config.qwen3_5_mxfp4 import (
+                Qwen35Mxfp4MoEMethod,
+                uses_qwen35_mxfp4,
+            )
+
+            if uses_qwen35_mxfp4():
+                return Qwen35Mxfp4MoEMethod(layer.moe_config)
             if self._effective_store_dtype() == "mxfp4":
                 from vllm_metax.registry.quant_config.mxfp4 import (
                     Mxfp4MoEMethod,
