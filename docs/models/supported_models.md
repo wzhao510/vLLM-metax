@@ -119,3 +119,8 @@ Set `VLLM_METAX_TF32_HC_PRENORM_GEMM_IMPL_MCTLASSEX=1` to request the
 mctlassEx prenorm backend. The default value is `0`. With that default,
 FP8-capable devices use the Torch backend and other devices use the provider
 default.
+
+## Single-token FP32 MoE router
+
+Eligible unquantized FP32 gates use the single-token GEMV path by default.
+Set `MACA_VLLM_ENABLE_FP32_ROUTER_GEMV=0` before startup to disable it.

@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     USE_PRECOMPILED_KERNEL: bool = True
     VLLM_METAX_OPTIMIZED_DP_ALL2ALL: bool = True
     MACA_VLLM_ENABLE_MCTLASS_FUSED_MOE: bool = True
+    MACA_VLLM_ENABLE_FP32_ROUTER_GEMV: bool = True
     USE_VLLM_TRITON_EXPERT: bool = False
     VLLM_METAX_ENABLE_FA_SPLIT_FORWARD: bool = True
     VLLM_METAX_USE_FP8_WO_A: bool = True
@@ -66,6 +67,10 @@ environment_variables: dict[str, Callable[[], Any]] = {
     # Enable mctlass fused MoE kernels.
     "MACA_VLLM_ENABLE_MCTLASS_FUSED_MOE": lambda: bool(
         int(os.getenv("MACA_VLLM_ENABLE_MCTLASS_FUSED_MOE", "1"))
+    ),
+    # Use the generic single-token FP32 router GEMV on MACA.
+    "MACA_VLLM_ENABLE_FP32_ROUTER_GEMV": lambda: bool(
+        int(os.getenv("MACA_VLLM_ENABLE_FP32_ROUTER_GEMV", "1"))
     ),
     # if set, enable combine allreduce all2all
     "VLLM_METAX_OPTIMIZED_DP_ALL2ALL": lambda: bool(
