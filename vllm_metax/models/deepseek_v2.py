@@ -878,10 +878,15 @@ class Indexer(nn.Module):
 
             q_input = q_fp8
         elif self.indexer_kv_dtype == "int8":
+            # mcoplib's per_token_group_quant_8bit requires a 2D scale output;
+            # flatten [tokens, heads, head_dim] to [tokens*heads, head_dim]
+            # before quantizing, then restore the head layout.
+            q = q.reshape(-1, self.head_dim)
             q_input, q_scale = per_token_group_quant_int8(
                 q.contiguous(), self.quant_block_size
             )
-            q_scale = q_scale.squeeze(-1)
+            q_input = q_input.view(-1, self.n_head, self.head_dim)
+            q_scale = q_scale.reshape(-1, self.n_head)
         else:
             # bf16 for q, no scale needed
             q = q.view(-1, self.n_head, self.head_dim)

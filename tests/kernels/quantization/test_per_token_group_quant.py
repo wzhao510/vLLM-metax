@@ -36,3 +36,36 @@ def test_native_int8_group_quant_tail_and_zero_groups(
     torch.testing.assert_close(scales, expected_scales, atol=0, rtol=1e-6)
     torch.testing.assert_close(codes, expected_codes, atol=1, rtol=0)
     assert (codes[:, :group_size] == 0).all()
+
+
+# Regression test for the DeepSeek/GLM DSA int8 indexer path.  The Indexer
+# forward has q shaped [num_tokens, n_head, head_dim]; mcoplib's
+# per_token_group_quant_8bit requires the output scale to be 2D, so callers
+# must flatten to [num_tokens*n_head, head_dim] before quantizing and restore
+# the head dimension afterwards.  Passing the 3D tensor directly produces a 3D
+# scale and fails the native op's `output_s.dim() == 2` check.
+@pytest.mark.parametrize("seq", [1, 7])
+@pytest.mark.parametrize("n_head", [32])
+@pytest.mark.parametrize("head_dim", [128])
+def test_int8_indexer_query_needs_2d_flatten(device, seq, n_head, head_dim):
+    from vllm.model_executor.layers.quantization.utils.int8_utils import (
+        per_token_group_quant_int8,
+    )
+
+    MacaPlatform.import_kernels()
+    torch.manual_seed(42)
+
+    q = torch.randn(seq, n_head, head_dim, device=device, dtype=torch.bfloat16)
+
+    # BEFORE the fix this called per_token_group_quant_int8(q.contiguous(), 128)
+    # and crashed with a 3D output_s.  The correct call follows the fp8 path /
+    # upstream vLLM: flatten, quantize, restore.
+    q_flat = q.reshape(-1, head_dim)
+    q_input, q_scale = per_token_group_quant_int8(q_flat.contiguous(), head_dim)
+    q_input = q_input.view(seq, n_head, head_dim)
+    q_scale = q_scale.reshape(seq, n_head)
+
+    assert q_input.shape == (seq, n_head, head_dim)
+    assert q_scale.shape == (seq, n_head)
+    assert q_input.dtype == torch.int8
+    assert q_scale.dtype == torch.float32
