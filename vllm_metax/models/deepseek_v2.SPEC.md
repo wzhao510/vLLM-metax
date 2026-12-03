@@ -47,6 +47,9 @@ No upstream concrete model inheritance or construction is permitted.
 - For INT8 and FP8, each token occupies 132 bytes. Each physical page
   stores its 128-byte K vectors first and then its FP32 scales. The
   writer and readers use the allocator page stride.
+- The local fused query path handles BF16 queries for the FP8 indexer
+  cache on supported devices, with query head width 128 and RoPE width 64.
+  The INT8 and BF16 cache formats use their separate query preparation.
 - The INT8 indexer quantizes each rotated Q head and folds its FP32 scale
   into the scoring weights. The shared MACA indexer quantizes and inserts
   rotated K by slot, skipping padding slots, before the INT8 prefill

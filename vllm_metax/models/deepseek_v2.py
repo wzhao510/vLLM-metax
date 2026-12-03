@@ -779,7 +779,7 @@ class Indexer(nn.Module):
         self.n_head_scale = self.n_head**-0.5
         self.use_fused_indexer_q = (
             self.indexer_kv_dtype == "fp8"
-            and current_platform.is_cuda()
+            and current_platform.is_maca()
             and self.quant_block_size == self.head_dim
             and self.head_dim == 128
             and self.rope_dim == 64
