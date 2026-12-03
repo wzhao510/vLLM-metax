@@ -104,3 +104,10 @@ use 528- or 784-token manager blocks with 16-token attention kernel blocks.
 The FA2 range applies to equal QK/V head sizes in packed and paged attention.
 Paged FA2 uses the Triton KV cache writer for head sizes below 32.
 All three rows also support the QK/V pair 192/128.
+
+## mHC prenorm GEMM
+
+Set `VLLM_METAX_TF32_HC_PRENORM_GEMM_IMPL_MCTLASSEX=1` to request the
+mctlassEx prenorm backend. The default value is `0`. With that default,
+FP8-capable devices use the Torch backend and other devices use the provider
+default.

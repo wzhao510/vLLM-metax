@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     VLLM_METAX_ENABLE_FA_SPLIT_FORWARD: bool = True
     VLLM_METAX_USE_FP8_WO_A: bool = True
     VLLM_METAX_USE_QUANT_MAIN_PROJ: bool = True
+    VLLM_METAX_TF32_HC_PRENORM_GEMM_IMPL_MCTLASSEX: bool = False
     VLLM_METAX_USE_SGL_FUSED_MOE_GROUPED_TOPK: bool = False
     VLLM_METAX_USE_FLASHINFER_SAMPLER: bool = False
     VLLM_METAX_DISABLE_ASYNC_OUTPUT: bool = True
@@ -83,6 +84,10 @@ environment_variables: dict[str, Callable[[], Any]] = {
     # if set, quant config of main_proj is set to default
     "VLLM_METAX_USE_QUANT_MAIN_PROJ": lambda: bool(
         int(os.environ.get("VLLM_METAX_USE_QUANT_MAIN_PROJ", "1"))
+    ),
+    # Opt into mctlassEx for the mHC prenorm GEMM.
+    "VLLM_METAX_TF32_HC_PRENORM_GEMM_IMPL_MCTLASSEX": lambda: bool(
+        int(os.getenv("VLLM_METAX_TF32_HC_PRENORM_GEMM_IMPL_MCTLASSEX", "0"))
     ),
     # if set, enable sglang fused grouped topk ops on deepseek and kimi model
     "VLLM_METAX_USE_SGL_FUSED_MOE_GROUPED_TOPK": lambda: bool(

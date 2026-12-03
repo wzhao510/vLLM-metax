@@ -24,6 +24,7 @@ from vllm.utils.deep_gemm import (
     logger,
     get_paged_mqa_page_sizes,  # noqa: F401
 )
+from vllm_metax import envs as mx_envs
 
 
 class DeepGemmQuantScaleFMT(Enum):
@@ -658,7 +659,11 @@ def tf32_hc_prenorm_gemm(
     _lazy_init()
     if _tf32_hc_prenorm_gemm_impl is None:
         return _missing()
-    backend = {"backend": "torch"} if _platform_supports_fp8() else {}
+    backend = {}
+    if mx_envs.VLLM_METAX_TF32_HC_PRENORM_GEMM_IMPL_MCTLASSEX:
+        backend["backend"] = "mctlassEx"
+    elif _platform_supports_fp8():
+        backend["backend"] = "torch"
     return _tf32_hc_prenorm_gemm_impl(
         x,
         fn,
