@@ -910,6 +910,21 @@ class FlashMLASparseMetadataBuilder(
             )
         return chunks
 
+    def build_for_drafting(
+        self,
+        common_attn_metadata: CommonAttentionMetadata,
+        draft_index: int,
+    ) -> FlashMLASparseMetadata | FlashMLASparseBF16Metadata:
+        if draft_index == 1:
+            # The second draft uses one query row per request.
+            # Discard the row mapping built for the first draft.
+            common_attn_metadata._token_to_req_indices_cache = None
+
+        return super().build_for_drafting(
+            common_attn_metadata=common_attn_metadata,
+            draft_index=draft_index,
+        )
+
     def build(
         self,
         common_prefix_len: int,
