@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     VLLM_METAX_SOURCE_PACKED_MOE: bool = False
     VLLM_METAX_NATIVE_MASKED_ACT: bool = False
     VLLM_METAX_MOONCAKE_EARLY_READY: bool = True
+    VLLM_METAX_MRV2_SYNC_GRAPH_BEFORE_EAGER: bool = True
 
 environment_variables: dict[str, Callable[[], Any]] = {
     # ================== Installation Time Env Vars ==================
@@ -115,6 +116,10 @@ environment_variables: dict[str, Callable[[], Any]] = {
     # Opt in to MACA queue balancing with MRV2 asynchronous output.
     "VLLM_METAX_ENABLE_MRV2_HWQ_BALANCING": lambda: (
         os.environ.get("VLLM_METAX_ENABLE_MRV2_HWQ_BALANCING", "0") == "1"
+    ),
+    # Wait for the local FULL replay before an uneven eager batch in multi-node DP.
+    "VLLM_METAX_MRV2_SYNC_GRAPH_BEFORE_EAGER": lambda: (
+        os.environ.get("VLLM_METAX_MRV2_SYNC_GRAPH_BEFORE_EAGER", "1") == "1"
     ),
     # Enable masked MoE with per-token INT8 activations for INT8 and INT4
     # weights. Set to 0 to disable it for both weight formats.
