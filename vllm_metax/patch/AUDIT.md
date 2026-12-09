@@ -84,6 +84,24 @@ templates are not imported by the activation chain.
 | `enhancement/performance/gumbel_sample.py`: `Sampler._sample_random` | **Update; conditional activation.** Forward v0.33's `has_topp_only_rows` argument to `apply_top_k_top_p`, preserving sequence-length and fused-sampler branches. MCOPLIB receives `all_greedy=True` only when all selected temperatures are zero. Only attempt the optional MCOPLIB import when `USE_PRECOMPILED_KERNEL=1`; source mode leaves the upstream sampler installed without loading MCOPLIB. If `mcoplib.triton_gumbel_sample` cannot be imported, leave the upstream sampler installed. Remove when native sampling supports the equivalent MetaX kernel. The approved source-mode component set lacks this optional MCOPLIB module; fallback execution is not optimized-sampler validation. |
 | `enhancement/performance/speculative_decode_perf.py`: `GPUModelRunner._may_reorder_batch` | **Retain.** Delegate ordinary paths; when speculative decode/backend grouping is enabled, preserve the four request regions and stably bucket completed-prefill decodes by query length. Example: `[D:3, D:1, D:2, D:1, S:2, L:8, P:4]` becomes `[D:1, D:1, D:2, D:3, S:2, L:8, P:4]`. Keep request state aligned through swaps. Remove when native batch ordering provides the needed decode buckets; preserve each non-decode region's order without claiming upstream's subset sorting is globally stable. |
 
+### Single-client in-flight routing
+
+`enhancement/performance/single_client_inflight_lb.py` replaces
+`vllm.v1.engine.core_client.DPLBAsyncMPClient.get_core_engine_for_request(self,
+request: EngineCoreRequest) -> EngineIdentity`. **Retain opt-in policy:** the
+v0.33.0 implementation has exact `engine_inflight` tracking but no routing-policy
+extension point. An older coordinator snapshot can mask a newly freed slot.
+`performance/__init__.py` activates the class-method patch; callers resolve the
+replacement on the shared class. The captured original handles disabled and
+multi-client calls unchanged. The enabled single-client path changes only the
+base score to `inflight`, preserving KV pressure, scan rotation, explicit ranks,
+pooling and streaming affinity, waiting-count updates and request bookkeeping.
+No module alias rebinding is required for this instance method. Remove when
+upstream provides equivalent scoring or a supported policy hook.
+`tests/patch/test_single_client_inflight_lb.py` checks the installed binding,
+stale snapshots, delegation, KV penalties, affinity, ties and completion tracking.
+These component checks do not establish serving throughput or model correctness.
+
 ## Model patches
 
 Step5's private CSA cache uses `models/step5_summary_cache.py`. It binds
