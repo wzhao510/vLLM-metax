@@ -113,47 +113,66 @@ def errstr(lib, code):
 # ---------------------------------------------------------------------------
 # 子进程：模拟 decoder 进程打开 prefiller 进程在另一块 GPU 上分配的显存
 # ---------------------------------------------------------------------------
-def _child_open_ipc(handle_bytes, dst_gpu, marker, q):
+def _child_open_ipc(handle_bytes, dst_gpu, marker, q, restrict=False):
     try:
+        if restrict:
+            # 复现真实场景：每个 vllm 进程只看得见自己那组卡。
+            # 必须在加载运行时库之前设置，运行时只在 dlopen 时读一次。
+            os.environ["CUDA_VISIBLE_DEVICES"] = str(dst_gpu)
+            os.environ["MACA_VISIBLE_DEVICES"] = str(dst_gpu)
+
         lib, _ = find_mcruntime()
         bind(lib)
 
-        e = lib.mcSetDevice(dst_gpu)
+        cnt = c_int()
+        lib.mcGetDeviceCount(ctypes.byref(cnt))
+        local_dev = 0 if cnt.value == 1 else dst_gpu
+
+        e = lib.mcSetDevice(local_dev)
         if e != 0:
-            q.put(("error", f"mcSetDevice({dst_gpu}) 失败: {e} {errstr(lib, e)}"))
+            q.put(("error", f"mcSetDevice({local_dev}) 失败: {e} {errstr(lib, e)}"))
             return
 
         h = IpcMemHandle()
         ctypes.memmove(ctypes.byref(h), handle_bytes, HANDLE_SIZE)
 
-        ptr = c_void_p()
-        # flags=0 是 vllm_metax cuda_wrapper 的用法；失败再用 flags=1（CUDA 的 lazy 语义）试一次
-        e0 = lib.mcIpcOpenMemHandle(ctypes.byref(ptr), h, 0)
-        used = 0
-        if e0 != 0:
-            e1 = lib.mcIpcOpenMemHandle(ctypes.byref(ptr), h, 1)
-            if e1 == 0:
-                used = 1
-            else:
-                q.put((
-                    "fail",
-                    f"flags=0 报错 {e0} ({errstr(lib, e0)}); "
-                    f"flags=1 报错 {e1} ({errstr(lib, e1)})",
-                ))
-                return
+        # Mooncake 的 MacaTransport 用的是 lazy peer 标志(1)，先测它；
+        # 再用 flags=0 兜底，确认句柄本身能不能映射。
+        ptr1 = c_void_p()
+        e1 = lib.mcIpcOpenMemHandle(ctypes.byref(ptr1), h, 1)
+
+        ptr0 = c_void_p()
+        e0 = lib.mcIpcOpenMemHandle(ctypes.byref(ptr0), h, 0)
+
+        if e1 != 0 and e0 != 0:
+            q.put((
+                "fail",
+                f"可见卡数={cnt.value} flags=1 报错 {e1} ({errstr(lib, e1)}); "
+                f"flags=0 报错 {e0} ({errstr(lib, e0)})",
+            ))
+            return
+
+        if e1 == 0:
+            used = 1
+            ptr = ptr1
+            if e0 == 0:
+                lib.mcIpcCloseMemHandle(ptr0)
+        else:
+            used = 0
+            ptr = ptr0
 
         # 读回 4 字节校验数据
         buf = (ctypes.c_char * 4)()
         em = lib.mcMemcpy(ctypes.byref(buf), ptr, 4, 4)  # kind=4: Default
         lib.mcIpcCloseMemHandle(ptr)
         if em != 0:
-            q.put(("fail", f"打开成功但 mcMemcpy 失败: {em} {errstr(lib, em)}"))
+            q.put(("fail", f"打开成功(flags={used})但 mcMemcpy 失败: {em} {errstr(lib, em)}"))
             return
 
         got = bytes(buf)
         ok = got == bytes([marker]) * 4
         q.put(("ok" if ok else "baddata",
-               f"打开成功(flags={used}), 读取={got.hex()}, 期望={bytes([marker])*4!r}"))
+               f"可见卡数={cnt.value} 打开成功(flags={used}), 读取={got.hex()}"))
     except Exception as exc:  # noqa: BLE001
         q.put(("error", f"{type(exc).__name__}: {exc}"))
 
@@ -258,7 +277,58 @@ def main():
 
         lib.mcFree(ptr)
 
-    # ---------------- 3. 结论 ----------------
+    # ---------------- 3. 限制可见卡 + lazy peer 标志 ----------------
+    print("\n[3] 复现真实场景：每个进程只看得见自己那组卡")
+    print("    flags=1 是 Mooncake MacaTransport 实际使用的 lazy peer 标志")
+    pairs = [(0, 0), (0, 2), (1, 3), (0, 4), (1, 5), (2, 0), (4, 0)]
+    pairs = [(s, d) for s, d in pairs if s < n and d < n]
+
+    allocs = {}
+    for s in sorted({s for s, _ in pairs}):
+        lib.mcSetDevice(s)
+        p = c_void_p()
+        if lib.mcMalloc(ctypes.byref(p), 1024 * 1024) != 0:
+            continue
+        lib.mcMemset(p, marker, 1024 * 1024)
+        h = IpcMemHandle()
+        if lib.mcIpcGetMemHandle(ctypes.byref(h), p) != 0:
+            lib.mcFree(p)
+            continue
+        allocs[s] = (p, ctypes.string_at(ctypes.byref(h), HANDLE_SIZE))
+
+    restricted_results = {}
+    for s, d in pairs:
+        if s not in allocs:
+            continue
+        hb = allocs[s][1]
+        for restrict in (False, True):
+            q = ctx.Queue()
+            p = ctx.Process(
+                target=_child_open_ipc,
+                args=(hb, d, marker, q, restrict),
+            )
+            p.start()
+            p.join(60)
+            if p.is_alive():
+                p.terminate()
+                p.join()
+                status, msg = "timeout", "子进程超时"
+            else:
+                try:
+                    status, msg = q.get(timeout=5)
+                except Exception:
+                    status, msg = "error", f"异常退出 exitcode={p.exitcode}"
+            restricted_results[(s, d, restrict)] = (status, msg)
+            mode = "限制可见卡" if restrict else "全部可见  "
+            tag = "OK  " if status == "ok" else (
+                "FAIL" if status == "fail" else status.upper()[:4]
+            )
+            print(f"  [{tag}] GPU{s} -> GPU{d} ({mode}): {msg}")
+
+    for p, _ in allocs.values():
+        lib.mcFree(p)
+
+    # ---------------- 4. 结论 ----------------
     print("\n" + "=" * 72)
     print("结论与建议")
     print("=" * 72)
@@ -271,7 +341,31 @@ def main():
     ]
     cross_all = [(s, d) for (s, d) in results if s != d]
 
-    if cross_ok:
+    lazy_fail_unrestricted = [
+        (s, d) for (s, d, r), (st, _) in restricted_results.items()
+        if not r and st != "ok"
+    ]
+    lazy_fail_restricted = [
+        (s, d) for (s, d, r), (st, _) in restricted_results.items()
+        if r and st != "ok"
+    ]
+
+    if lazy_fail_unrestricted:
+        print("\n[关键] 即使所有卡可见，flags=1(lazy peer) 也失败:")
+        for s, d in lazy_fail_unrestricted:
+            print(f"  GPU{s} -> GPU{d}")
+        print("\n说明 MACA 的 IPC 不支持 lazy peer 语义，Mooncake 的 MacaTransport")
+        print("恰好用了这个标志，所以必然失败。这不是 GPU 分组能解决的。")
+        print("需要 MetaX 提供：1) 修复 mcIpcOpenMemHandle 的 lazy peer 支持；")
+        print("或 2) 不带 lazy 标志的 Mooncake MacaTransport 版本。")
+    elif lazy_fail_restricted:
+        print("\n[关键] 全部可见时 flags=1 能成功，但限制 CUDA_VISIBLE_DEVICES 后失败:")
+        for s, d in lazy_fail_restricted:
+            print(f"  GPU{s} -> GPU{d}")
+        print("\n说明 MACA 在进程只看得见部分卡时无法建立跨卡 IPC peer 映射。")
+        print("修复方向：不要用 CUDA_VISIBLE_DEVICES 分组，让所有 vllm 进程都")
+        print("看见全部 GPU，再用其它方式把 TP rank 绑定到指定卡（或联系 MetaX）。")
+    elif cross_ok:
         print(f"\n有 {len(cross_ok)}/{len(cross_all)} 对跨 GPU IPC 成功:")
         for s, d in sorted(cross_ok):
             print(f"  GPU{s} -> GPU{d}  OK")
