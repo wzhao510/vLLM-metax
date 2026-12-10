@@ -1,0 +1,137 @@
+[32;20m[2026-12-10 23:22:19,858] LMCache INFO:[0m num_layer: 36, chunk_size: 256, num_kv_head (per gpu): 8, head_size: 128, hidden_dim (D) for KV (per gpu): 1024, use mla: False, kv shape: (36, 2, 256, 8, 128), num_draft_layers: 0 [3m(vllm_service_factory.py:111:lmcache.integration.vllm.vllm_service_factory)[0m
+[1m[2026-12-10 23:22:19,859] LMCache DEBUG:[0m Base URL: /tmp, Engine: cb37f042-3f9b-4e96-8c62-704a080f5031, Service Name: lookup, RPC Port: 0 [3m(rpc_utils.py:161:lmcache.v1.rpc_utils)[0m
+[32;20m[2026-12-10 23:22:19,859] LMCache INFO:[0m Transport connecting to rank 0 with socket path /tmp/engine_cb37f042-3f9b-4e96-8c62-704a080f5031_service_lookup_lmcache_rpc_port_0 [3m(zmq_transport.py:53:lmcache.v1.rpc.zmq_transport)[0m
+[33;20m[2026-12-10 23:22:19,859] LMCache WARNING:[0m Could not load 'builtin' from vLLM. Using builtin hash. This may cause inconsistencies in distributed caching. [3m(token_database.py:162:lmcache.v1.token_database)[0m
+[32;20m[2026-12-10 23:22:19,859] LMCache INFO:[0m Initialized NONE_HASH=-48835840493972845 from vLLM (>= PR#20511) [3m(token_database.py:100:lmcache.v1.token_database)[0m
+[32;20m[2026-12-10 23:22:19,859] LMCache INFO:[0m Using hash algorithm: builtin [3m(token_database.py:110:lmcache.v1.token_database)[0m
+[32;20m[2026-12-10 23:22:19,859] LMCache INFO:[0m Internal API server disabled. internal_api_server_enabled=False, port_offset=0, port=6999, socket_path=None, include_index_list=None [3m(api_server.py:67:lmcache.v1.internal_api_server.api_server)[0m
+[32;20m[2026-12-10 23:22:19,859] LMCache INFO:[0m LMCache initialized for role KVConnectorRole.SCHEDULER with version NA-NA, vllm version 0.32.0, lmcache cache_engine metadata: None [3m(vllm_v1_adapter.py:492:lmcache.integration.vllm.vllm_v1_adapter)[0m
+(EngineCore pid=317697) INFO 12-10 23:22:19 [kernel.py:467] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['vllm_c', 'native'], fused_add_rms_norm=['vllm_c', 'native'], gelu_and_mul_sparse=['triton', 'native'])
+(EngineCore pid=317697) INFO 12-10 23:22:19 [envs.py:180] vllm-metax would try to sets VLLM_TUNED_CONFIG_FOLDER default to /opt/conda/lib/python3.12/site-packages/vllm_metax/model_executor/layers/fused_moe/configs/H=2560. Reason: set FusedMoE tuned config dir by hidden_size=2560
+(EngineCore pid=317697) WARNING 12-10 23:22:19 [envs.py:189] Detected VLLM_TUNED_CONFIG_FOLDER was manually set to /opt/conda/lib/python3.12/site-packages/vllm_metax/model_executor/layers/fused_moe/configs/H=2560.
+(EngineCore pid=317697) WARNING 12-10 23:22:19 [envs.py:195] Not overriding VLLM_TUNED_CONFIG_FOLDER to /opt/conda/lib/python3.12/site-packages/vllm_metax/model_executor/layers/fused_moe/configs/H=2560 because it was manually set. If you want to override it, set `forced=True`.
+(EngineCore pid=317697) INFO 12-10 23:22:19 [compilation.py:317] Enabled custom fusions: norm_quant
+(APIServer pid=316281) INFO 12-10 23:22:19 [entry.py:136] Supported tasks: ['generate']
+(APIServer pid=316281) INFO 12-10 23:22:20 [factories.py:89] Scale-out endpoints are disabled. Restart vllm serve with --enable-scale-out to enable them.
+(APIServer pid=316281) INFO 12-10 23:22:20 [hf.py:648] Detected the chat template content format to be 'string'. You can set `--chat-template-content-format` to override this.
+(APIServer pid=316281) WARNING 12-10 23:22:20 [model.py:1893] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'temperature': 0.6, 'top_k': 20, 'top_p': 0.95}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.
+(APIServer pid=316281) INFO 12-10 23:22:20 [entry.py:140] Starting vLLM server on http://0.0.0.0:8000
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:186] Available routes are:
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /openapi.json, Methods: GET, HEAD
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /docs, Methods: GET, HEAD
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /docs/oauth2-redirect, Methods: GET, HEAD
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /redoc, Methods: GET, HEAD
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /load, Methods: GET
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /version, Methods: GET
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /kv_event_sources, Methods: GET
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /health, Methods: GET
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /metrics, Methods: GET
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /tokenize, Methods: POST
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /detokenize, Methods: POST
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /v1/models, Methods: GET
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /v1/systemone, Methods: POST
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /ping, Methods: GET
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /ping, Methods: POST
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /invocations, Methods: POST
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /v1/chat/completions, Methods: POST
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /v1/chat/completions/batch, Methods: POST
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /v1/responses, Methods: POST
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /v1/responses/{response_id}, Methods: GET
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /v1/responses/{response_id}/cancel, Methods: POST
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /v1/completions, Methods: POST
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /v1/messages, Methods: POST
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /v1/messages/count_tokens, Methods: POST
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /generative_scoring, Methods: POST
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /scale_elastic_ep, Methods: POST
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /is_scaling_elastic_ep, Methods: POST
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /v1/chat/completions/render, Methods: POST
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /v1/messages/render, Methods: POST
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /v1/completions/render, Methods: POST
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /v1/responses/render, Methods: POST
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /v1/chat/completions/derender, Methods: POST
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /v1/completions/derender, Methods: POST
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /inference/v1/generate, Methods: POST
+(APIServer pid=316281) INFO 12-10 23:22:20 [launcher.py:195] Route: /inference/v1/abort_requests, Methods: POST
+INFO:     Started server process [316281]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     127.0.0.1:33834 - "GET /v1/models HTTP/1.1" 200 OK
+[1m[2026-12-10 23:22:21,980] LMCache DEBUG:[0m PinMonitor check: pinned_objects=0, timeout_objects=0, force_unpin_success=0 [3m(pin_monitor.py:159:lmcache.v1.pin_monitor)[0m
+(APIServer pid=316281) WARNING 12-10 23:22:21 [input_processor.py:365] VLLM_DISABLE_REQUEST_ID_RANDOMIZATION is set and will be removed in a future release. Duplicate externally-provided request IDs may cause failures and/or subtle correctness errors.
+[1m[2026-12-10 23:22:21,991] LMCache DEBUG:[0m Looking up cache for the first time for request cmpl-a1b5b91d599ee006-0! [3m(vllm_v1_adapter.py:1409:lmcache.integration.vllm.vllm_v1_adapter)[0m
+[32;20m[2026-12-10 23:22:21,993] LMCache INFO:[0m Reqid: cmpl-a1b5b91d599ee006-0, Total tokens 13487, Inference Engine computed tokens: 0, LMCache hit tokens: 0, need to load: 0 [3m(vllm_v1_adapter.py:1473:lmcache.integration.vllm.vllm_v1_adapter)[0m
+[1m[2026-12-10 23:22:22,016] LMCache DEBUG:[0m In connector.start_load_kv, but the attn_metadata is None [3m(vllm_v1_adapter.py:788:lmcache.integration.vllm.vllm_v1_adapter)[0m
+[1m[2026-12-10 23:22:22,103] LMCache DEBUG:[0m Storing KV cache for 2048 out of 2048 tokens (skip_leading_tokens=0) for request cmpl-a1b5b91d599ee006-0 [3m(vllm_v1_adapter.py:1192:lmcache.integration.vllm.vllm_v1_adapter)[0m
+[1m[2026-12-10 23:22:22,104] LMCache DEBUG:[0m Allocating memory in local cpu backend with busy loop: False [3m(local_cpu_backend.py:651:lmcache.v1.storage_backend.local_cpu_backend)[0m
+[1m[2026-12-10 23:22:22,104] LMCache DEBUG:[0m Allocating memory in local cpu backend with busy loop: False [3m(local_cpu_backend.py:651:lmcache.v1.storage_backend.local_cpu_backend)[0m
+[1m[2026-12-10 23:22:22,104] LMCache DEBUG:[0m Allocating memory in local cpu backend with busy loop: False [3m(local_cpu_backend.py:651:lmcache.v1.storage_backend.local_cpu_backend)[0m
+[1m[2026-12-10 23:22:22,104] LMCache DEBUG:[0m Allocating memory in local cpu backend with busy loop: False [3m(local_cpu_backend.py:651:lmcache.v1.storage_backend.local_cpu_backend)[0m
+[1m[2026-12-10 23:22:22,104] LMCache DEBUG:[0m Allocating memory in local cpu backend with busy loop: False [3m(local_cpu_backend.py:651:lmcache.v1.storage_backend.local_cpu_backend)[0m
+[1m[2026-12-10 23:22:22,104] LMCache DEBUG:[0m Allocating memory in local cpu backend with busy loop: False [3m(local_cpu_backend.py:651:lmcache.v1.storage_backend.local_cpu_backend)[0m
+[1m[2026-12-10 23:22:22,104] LMCache DEBUG:[0m Allocating memory in local cpu backend with busy loop: False [3m(local_cpu_backend.py:651:lmcache.v1.storage_backend.local_cpu_backend)[0m
+[1m[2026-12-10 23:22:22,104] LMCache DEBUG:[0m Allocating memory in local cpu backend with busy loop: False [3m(local_cpu_backend.py:651:lmcache.v1.storage_backend.local_cpu_backend)[0m
+[32;20m[2026-12-10 23:22:22,105] LMCache INFO:[0m Engine KV Format: EngineKVFormat.NL_X_NB_BS_NH_CS NL x [NB, BS, NH, CS] [3m(detection.py:69:lmcache.v1.gpu_connector.kv_format.detection)[0m
+[23:22:22.134][MXC][E]memory violation(0x4): memory access offset is negative, out of bounds, or misaligned in kernel
+[23:22:22.134][MCR][E]mx_trapProcess.cpp       :140 : trapping pipeID=0,queueID=3!
+[23:22:22.134][MCR][E]mx_trapProcess.cpp       :141 : trapping virtualDevice=0x560517bb25f0!
+[23:22:22.135][MCR][E]mx_trapProcess.cpp       :1050: Node ID is 2
+[23:22:22.135][MCR][E]mx_trapProcess.cpp       :1073: debug info: 0x2b,0x00,0x00,0x00,0x05,0x00,0x00,0x10,0xe0,0x23,0x00,0x00,0x46,0x00,0x00,0x00,
+[23:22:22.135][MCR][E]mx_device.cpp            :11128: trap:precise positioning.
+[23:22:22.135][MCR][E]mx_device.cpp            :11133: trapping: kernelName: _Z20calculate_cdf_kernelILi128ELi64EN5torch10headeronly6detail27GenericPackedTensorAccessorINS2_14TensorAccessorIN3c108ArrayRefIlEEaLm2ENS1_16DefaultPtrTraitsElEEN2at6detail16IndexBoundsCheckILm3ElEEaLm3ES8_lEENS3_INS4_IS7_sLm2ES8_lEESD_sLm3ES8_lEEEvT1_T2_ii ,commandIndex: 23056 , trapType: Memory Violation(0x4)
+[23:22:22.135][MCR][E]mx_trapProcess.cpp       :965 : Memory violation(0x4) exception happened in the shader, the mcruntime api will be disabled
+terminate called after throwing an instance of 'c10::AcceleratorError'
+  what():  CUDA error: an illegal memory access was encountered
+ErrorCode: cudaErrorIllegalAddress
+CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
+For debugging consider passing CUDA_LAUNCH_BLOCKING=1
+Compile with `TORCH_USE_CUDA_DSA` to enable device-side assertions.
+
+Exception raised from SetDevice at /workspace/framework/mcPytorch/c10/cuda/CUDAFunctions.cpp:333 (most recent call first):
+frame #0: c10::Error::Error(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0x9c (0x7fce5093064c in /opt/conda/lib/python3.12/site-packages/torch/lib/libc10.so)
+frame #1: <unknown function> + 0xd267 (0x7fce50d76267 in /opt/conda/lib/python3.12/site-packages/torch/lib/libc10_cuda.so)
+frame #2: c10::cuda::SetDevice(signed char, bool) + 0x72 (0x7fce50db12e2 in /opt/conda/lib/python3.12/site-packages/torch/lib/libc10_cuda.so)
+frame #3: <unknown function> + 0x9343c7 (0x7fce0906b3c7 in /opt/conda/lib/python3.12/site-packages/torch/lib/libtorch_cuda.so)
+frame #4: <unknown function> + 0x1a6df2f (0x7fce0a1a4f2f in /opt/conda/lib/python3.12/site-packages/torch/lib/libtorch_cuda.so)
+frame #5: <unknown function> + 0x1dfa005 (0x7fce38ba2005 in /opt/conda/lib/python3.12/site-packages/torch/lib/libtorch_cpu.so)
+frame #6: at::native::copy_(at::Tensor&, at::Tensor const&, bool) + 0x62 (0x7fce38ba38b2 in /opt/conda/lib/python3.12/site-packages/torch/lib/libtorch_cpu.so)
+frame #7: at::_ops::copy_::call(at::Tensor&, at::Tensor const&, bool) + 0x195 (0x7fce399347a5 in /opt/conda/lib/python3.12/site-packages/torch/lib/libtorch_cpu.so)
+frame #8: <unknown function> + 0x977b75 (0x7fce498f8b75 in /opt/conda/lib/python3.12/site-packages/torch/lib/libtorch_python.so)
+frame #9: <unknown function> + 0x97b82f (0x7fce498fc82f in /opt/conda/lib/python3.12/site-packages/torch/lib/libtorch_python.so)
+frame #10: <unknown function> + 0x9735c4 (0x7fce498f45c4 in /opt/conda/lib/python3.12/site-packages/torch/lib/libtorch_python.so)
+frame #11: <unknown function> + 0x97393a (0x7fce498f493a in /opt/conda/lib/python3.12/site-packages/torch/lib/libtorch_python.so)
+frame #12: <unknown function> + 0x119982 (0x5604f1f73982 in VLLM::EngineCore)
+frame #13: <unknown function> + 0x244d26 (0x5604f209ed26 in VLLM::EngineCore)
+frame #14: <unknown function> + 0x1136f0 (0x5604f1f6d6f0 in VLLM::EngineCore)
+frame #15: PyEval_EvalCode + 0xa1 (0x5604f210a1a1 in VLLM::EngineCore)
+frame #16: <unknown function> + 0x2ea8ca (0x5604f21448ca in VLLM::EngineCore)
+frame #17: <unknown function> + 0x2e5585 (0x5604f213f585 in VLLM::EngineCore)
+frame #18: PyRun_StringFlags + 0x62 (0x5604f213baa2 in VLLM::EngineCore)
+frame #19: PyRun_SimpleStringFlags + 0x3c (0x5604f213b89c in VLLM::EngineCore)
+frame #20: Py_RunMain + 0x4e4 (0x5604f2138ff4 in VLLM::EngineCore)
+frame #21: Py_BytesMain + 0x37 (0x5604f20f4247 in VLLM::EngineCore)
+frame #22: <unknown function> + 0x2a1ca (0x7fce52c311ca in /lib/x86_64-linux-gnu/libc.so.6)
+frame #23: __libc_start_main + 0x8b (0x7fce52c3128b in /lib/x86_64-linux-gnu/libc.so.6)
+frame #24: <unknown function> + 0x29a0ed (0x5604f20f40ed in VLLM::EngineCore)
+
+(APIServer pid=316281) INFO 12-10 23:22:35 [utils.py:628] [shutdown] Process manager: send sigterm to process EngineCore
+(APIServer pid=316281) WARNING 12-10 23:22:35 [core_client.py:817] [shutdown] MPClient: engine core exited unexpectedly; starting cleanup
+(APIServer pid=316281) INFO 12-10 23:22:35 [core_client.py:770] [shutdown] MPClient: start timeout=default
+(APIServer pid=316281) INFO 12-10 23:22:35 [core_client.py:772] [shutdown] MPClient: stopping engine manager
+(APIServer pid=316281) INFO 12-10 23:22:35 [core_client.py:774] [shutdown] MPClient: engine manager stopped
+(APIServer pid=316281) INFO 12-10 23:22:35 [core_client.py:775] [shutdown] MPClient: cleaning up background resources
+(APIServer pid=316281) INFO 12-10 23:22:35 [core_client.py:777] [shutdown] MPClient: complete
+(APIServer pid=316281) ERROR 12-10 23:22:35 [async_llm.py:906] AsyncLLM output_handler failed.
+(APIServer pid=316281) ERROR 12-10 23:22:35 [async_llm.py:906] Traceback (most recent call last):
+(APIServer pid=316281) ERROR 12-10 23:22:35 [async_llm.py:906]   File "/opt/conda/lib/python3.12/site-packages/vllm/v1/engine/async_llm.py", line 849, in output_handler
+(APIServer pid=316281) ERROR 12-10 23:22:35 [async_llm.py:906]     outputs = await engine_core.get_output_async()
+(APIServer pid=316281) ERROR 12-10 23:22:35 [async_llm.py:906]               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=316281) ERROR 12-10 23:22:35 [async_llm.py:906]   File "/opt/conda/lib/python3.12/site-packages/vllm/v1/engine/core_client.py", line 1235, in get_output_async
+(APIServer pid=316281) ERROR 12-10 23:22:35 [async_llm.py:906]     raise self._format_exception(outputs) from None
+(APIServer pid=316281) ERROR 12-10 23:22:35 [async_llm.py:906] vllm.v1.engine.exceptions.EngineDeadError: EngineCore encountered an issue. See stack trace (above) for the root cause.
+INFO:     127.0.0.1:33834 - "POST /v1/completions HTTP/1.1" 500 Internal Server Error
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [316281]
+/opt/conda/lib/python3.12/multiprocessing/resource_tracker.py:279: UserWarning: resource_tracker: There appear to be 1 leaked semaphore objects to clean up at shutdown
+  warnings.warn('resource_tracker: There appear to be %d '
