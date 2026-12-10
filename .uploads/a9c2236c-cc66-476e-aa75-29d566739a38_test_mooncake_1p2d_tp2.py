@@ -52,30 +52,34 @@ def cluster_1p2d_mooncake(tmp_path_factory):
     base_env["MC_FORCE_RDMA"] = "1"
     base_env["MC_ENABLE_DEST_DEVICE_AFFINITY"] = "1"
     base_env["VLLM_DISABLE_REQUEST_ID_RANDOMIZATION"] = "1"
-    # MACA 多进程共享 GPU / 跨进程 IPC 需要
-    base_env["MACA_MPS_MODE"] = "1"
-    base_env["MACA_VISIBLE_DEVICES"] = "0,1,2,3,4,5"
 
     # ============ GPU 分组策略 ============
-    # 原方案: Prefiller=GPU0,1 Decoder1=GPU2,3 Decoder2=GPU4,5
-    #   → 问题: 不同 GPU 组之间没有 peer access
-    # 修复方案: 所有实例共享 GPU0,1
-    #   → Prefiller 和所有 Decoder 的 CUDA_VISIBLE_DEVICES 完全相同
-    #   → Mooncake IPC handle 跨进程打开时指向同一块物理 GPU → 必定成功
-    #   → GPU 内存压力大, 降低 gpu-memory-utilization 到 0.55
-    FIX_UTILIZATION = 0.55
-    SHARED_GPUS = "0,1"
+    # MACA 运行时限制：进程用 CUDA_VISIBLE_DEVICES 只看见部分卡时，
+    # mcIpcOpenMemHandle 打开其它卡上的 IPC 句柄会返回 217
+    # ("peer access is not supported between these two devices")。
+    # 因此所有实例都必须看见全部 GPU；用“自己的卡排在列表最前面”
+    # 让 vLLM 的 TP rank 0/1 落在目标卡上。
+    ALL_GPUS = [0, 1, 2, 3, 4, 5, 6, 7]
+    PREFILL_GPUS = [0, 1]
+    DECODER1_GPUS = [2, 3]
+    DECODER2_GPUS = [4, 5]
+    UTILIZATION = 0.85
+
+    def visible_order(own_gpus):
+        rest = [g for g in ALL_GPUS if g not in own_gpus]
+        return ",".join(str(g) for g in own_gpus + rest)
 
     try:
+        p_gpus = visible_order(PREFILL_GPUS)
         print(f"-> Launching Prefiller (Port {PREFILLER_PORT}, Mooncake {MOONCAKE_PORT_PREFILLER})...")
-        print(f"   GPU={SHARED_GPUS}  utilization={FIX_UTILIZATION}")
+        print(f"   CUDA_VISIBLE_DEVICES={p_gpus}  TP rank 落点={PREFILL_GPUS}")
         logs["pre"] = open(log_paths["prefiller"], "w")
         p_env = base_env.copy()
-        p_env["CUDA_VISIBLE_DEVICES"] = SHARED_GPUS
+        p_env["CUDA_VISIBLE_DEVICES"] = p_gpus
         p_cmd = [
             "vllm", "serve", VLLM_MODEL_PATH,
             "--port", str(PREFILLER_PORT),
-            "--gpu-memory-utilization", str(FIX_UTILIZATION),
+            "--gpu-memory-utilization", str(UTILIZATION),
             "--tensor-parallel-size", "2",
             "--served-model-name", "qwen",
             "--kv-transfer-config", json.dumps({
@@ -85,15 +89,16 @@ def cluster_1p2d_mooncake(tmp_path_factory):
         ]
         processes["prefiller"] = popen_own_group(p_cmd, env=p_env, stdout=logs["pre"], stderr=subprocess.STDOUT)
 
+        d1_gpus = visible_order(DECODER1_GPUS)
         print(f"-> Launching Decoder 1 (Port {DECODER1_PORT}, Mooncake {MOONCAKE_PORT_DECODER1})...")
-        print(f"   GPU={SHARED_GPUS}  utilization={FIX_UTILIZATION}")
+        print(f"   CUDA_VISIBLE_DEVICES={d1_gpus}  TP rank 落点={DECODER1_GPUS}")
         logs["d1"] = open(log_paths["decoder1"], "w")
         d1_env = base_env.copy()
-        d1_env["CUDA_VISIBLE_DEVICES"] = SHARED_GPUS
+        d1_env["CUDA_VISIBLE_DEVICES"] = d1_gpus
         d1_cmd = [
             "vllm", "serve", VLLM_MODEL_PATH,
             "--port", str(DECODER1_PORT),
-            "--gpu-memory-utilization", str(FIX_UTILIZATION),
+            "--gpu-memory-utilization", str(UTILIZATION),
             "--tensor-parallel-size", "2",
             "--served-model-name", "qwen",
             "--kv-transfer-config", json.dumps({
@@ -103,15 +108,16 @@ def cluster_1p2d_mooncake(tmp_path_factory):
         ]
         processes["decoder1"] = popen_own_group(d1_cmd, env=d1_env, stdout=logs["d1"], stderr=subprocess.STDOUT)
 
+        d2_gpus = visible_order(DECODER2_GPUS)
         print(f"-> Launching Decoder 2 (Port {DECODER2_PORT}, Mooncake {MOONCAKE_PORT_DECODER2})...")
-        print(f"   GPU={SHARED_GPUS}  utilization={FIX_UTILIZATION}")
+        print(f"   CUDA_VISIBLE_DEVICES={d2_gpus}  TP rank 落点={DECODER2_GPUS}")
         logs["d2"] = open(log_paths["decoder2"], "w")
         d2_env = base_env.copy()
-        d2_env["CUDA_VISIBLE_DEVICES"] = SHARED_GPUS
+        d2_env["CUDA_VISIBLE_DEVICES"] = d2_gpus
         d2_cmd = [
             "vllm", "serve", VLLM_MODEL_PATH,
             "--port", str(DECODER2_PORT),
-            "--gpu-memory-utilization", str(FIX_UTILIZATION),
+            "--gpu-memory-utilization", str(UTILIZATION),
             "--tensor-parallel-size", "2",
             "--served-model-name", "qwen",
             "--kv-transfer-config", json.dumps({
@@ -151,11 +157,11 @@ def cluster_1p2d_mooncake(tmp_path_factory):
         for f in logs.values():
             f.close()
 
-        # 所有实例共享 GPU 0,1 (SHARED_GPUS="0,1")。
+        # prefiller 用 GPU 0,1；decoder1 用 2,3；decoder2 用 4,5。
         # terminate_all only confirms the processes are gone, not that the
         # driver has finished reclaiming their memory (can lag behind actual
         # process exit on this platform).
-        for cuda_device in [0, 1]:
+        for cuda_device in range(6):
             wait_for_free_gpu_memory(cuda_device)
         print("[Teardown] Done.")
 
