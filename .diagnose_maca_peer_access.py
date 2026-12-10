@@ -52,27 +52,34 @@ def find_mcruntime():
     )
 
 
+REQUIRED_SIG = {
+    "mcGetDeviceCount": ([ctypes.POINTER(c_int)], c_int),
+    "mcSetDevice": ([c_int], c_int),
+    "mcMalloc": ([ctypes.POINTER(c_void_p), c_size_t], c_int),
+    "mcFree": ([c_void_p], c_int),
+    "mcMemset": ([c_void_p, c_int, c_size_t], c_int),
+    "mcMemcpy": ([c_void_p, c_void_p, c_size_t, c_int], c_int),
+    "mcIpcGetMemHandle": ([ctypes.POINTER(IpcMemHandle), c_void_p], c_int),
+    "mcIpcOpenMemHandle": ([ctypes.POINTER(c_void_p), IpcMemHandle, c_uint], c_int),
+    "mcIpcCloseMemHandle": ([c_void_p], c_int),
+}
+
+# 不同 MACA 版本导出的 P2P 查询函数名不一样，按优先级探测
+OPTIONAL_PEER_SIG = {
+    "mcDeviceCanAccessPeer": ([ctypes.POINTER(c_int), c_int, c_int], c_int),
+    "mcCanAccessPeer": ([ctypes.POINTER(c_int), c_int, c_int], c_int),
+    "mcGetErrorString": ([c_int], ctypes.c_char_p),
+}
+
+
 def bind(lib):
-    """声明函数签名（不做的话 ctypes 会把指针当 int 截断，必然崩溃）。"""
-    sig = {
-        "mcGetDeviceCount": ([ctypes.POINTER(c_int)], c_int),
-        "mcSetDevice": ([c_int], c_int),
-        "mcCanAccessPeer": ([ctypes.POINTER(c_int), c_int, c_int], c_int),
-        "mcDeviceEnablePeerAccess": ([c_int, c_uint], c_int),
-        "mcMalloc": ([ctypes.POINTER(c_void_p), c_size_t], c_int),
-        "mcFree": ([c_void_p], c_int),
-        "mcMemset": ([c_void_p, c_int, c_size_t], c_int),
-        "mcMemcpy": ([c_void_p, c_void_p, c_size_t, c_int], c_int),
-        "mcIpcGetMemHandle": ([ctypes.POINTER(IpcMemHandle), c_void_p], c_int),
-        "mcIpcOpenMemHandle": (
-            [ctypes.POINTER(c_void_p), IpcMemHandle, c_uint],
-            c_int,
-        ),
-        "mcIpcCloseMemHandle": ([c_void_p], c_int),
-        "mcGetErrorString": ([c_int], ctypes.c_char_p),
-    }
+    """声明函数签名（不做的话 ctypes 会把指针当 int 截断，必然崩溃）。
+
+    返回 lib 上实际存在的函数名集合。
+    """
+    available = set()
     missing = []
-    for name, (argtypes, restype) in sig.items():
+    for name, (argtypes, restype) in REQUIRED_SIG.items():
         try:
             fn = getattr(lib, name)
         except AttributeError:
@@ -80,10 +87,19 @@ def bind(lib):
             continue
         fn.argtypes = argtypes
         fn.restype = restype
-    # 缺 mcGetErrorString 也能跑，其它缺失就提示
-    others = [m for m in missing if m != "mcGetErrorString"]
-    if others:
-        raise RuntimeError(f"libmcruntime 缺少函数: {others}")
+        available.add(name)
+    if missing:
+        raise RuntimeError(f"libmcruntime 缺少必需函数: {missing}")
+
+    for name, (argtypes, restype) in OPTIONAL_PEER_SIG.items():
+        try:
+            fn = getattr(lib, name)
+        except AttributeError:
+            continue
+        fn.argtypes = argtypes
+        fn.restype = restype
+        available.add(name)
+    return available
 
 
 def errstr(lib, code):
@@ -148,7 +164,7 @@ def main():
     print("=" * 72)
 
     lib, libpath = find_mcruntime()
-    bind(lib)
+    available = bind(lib)
     print(f"运行时库: {libpath}")
 
     n = c_int()
@@ -162,20 +178,28 @@ def main():
         return
 
     # ---------------- 1. P2P 能力矩阵 ----------------
-    print("\n[1] P2P 能力矩阵 (mcCanAccessPeer)  —— 行能否直接访问列的显存")
-    print("    1 = 能，0 = 不能")
-    print("      " + "".join(f"  GPU{j}" for j in range(n)))
-    matrix = {}
-    for i in range(n):
-        lib.mcSetDevice(i)
-        row = []
-        for j in range(n):
-            can = c_int(-1)
-            e = lib.mcCanAccessPeer(ctypes.byref(can), i, j)
-            v = can.value if e == 0 else -1
-            matrix[(i, j)] = v
-            row.append("  -- " if i == j else f"  {v:^3d}")
-        print(f"  GPU{i}" + "".join(row))
+    peer_fn_name = next(
+        (k for k in ("mcDeviceCanAccessPeer", "mcCanAccessPeer") if k in available),
+        None,
+    )
+    if peer_fn_name:
+        print(f"\n[1] P2P 能力矩阵 ({peer_fn_name})  —— 行能否直接访问列的显存")
+        print("    1 = 能，0 = 不能")
+        print("      " + "".join(f"  GPU{j}" for j in range(n)))
+        peer_fn = getattr(lib, peer_fn_name)
+        for i in range(n):
+            lib.mcSetDevice(i)
+            row = []
+            for j in range(n):
+                can = c_int(-1)
+                e = peer_fn(ctypes.byref(can), i, j)
+                v = can.value if e == 0 else -1
+                row.append("  -- " if i == j else f"  {v:^3d}")
+            print(f"  GPU{i}" + "".join(row))
+    else:
+        print("\n[1] 跳过 P2P 矩阵：当前 libmcruntime 没有导出 "
+              "mcDeviceCanAccessPeer / mcCanAccessPeer")
+        print("    以第 2 步的真实 IPC 打开结果为准。")
 
     # ---------------- 2. 跨进程 IPC 测试 ----------------
     print("\n[2] 跨进程 IPC 显存共享测试（Mooncake 实际走的路径）")
@@ -219,7 +243,7 @@ def main():
                 status, msg = "timeout", "子进程超时（可能卡死）"
             else:
                 try:
-                    status, msg = q.get_nowait()
+                    status, msg = q.get(timeout=5)
                 except Exception:
                     status, msg = "error", f"子进程异常退出 exitcode={p.exitcode}"
             results[(src, dst)] = (status, msg)
