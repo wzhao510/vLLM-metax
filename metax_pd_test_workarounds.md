@@ -1,12 +1,12 @@
 # auto_pd_test 三个测试失败：Workaround 与待修复问题总结
 
-环境：vllm-metax 0.32 镜像 / MACA Runtime 3.10.x / numpy 2.2.6 / mcpy 12.0.0 / 8×64GB GPU（0–3 与 4–7 各一个 NUMA 节点，组内 MX1 互联）。
+环境：vllm-metax 0.32 镜像 / MACA Runtime 3.10.x / numpy 2.2.6 / mcpy 12.0.0（已替换为 14.2.0+b3.9.1.0）/ 8×64GB GPU（0–3 与 4–7 各一个 NUMA 节点，组内 MX1 互联）。
 
 ## 一览表
 
 | 测试 | 报错现象 | 根因 | Workaround | 需要谁修 |
 |---|---|---|---|---|
-| `lmcache/test_lmcache_mp.py` | `import cupy` 崩溃（np.float_ / AxisError / NZERO 等不存在） | mcpy 12.0.0（CuPy 12）按 numpy 1.x 写的，与镜像里的 numpy 2.2.6 不兼容 | 用 `numpy2_compat/sitecustomize.py` shim 补齐缺失符号，经 PYTHONPATH 注入 | 沐曦发布适配 numpy 2 的 mcpy 14.x（匹配 MACA 3.10.x 构建后缀） |
+| `lmcache/test_lmcache_mp.py` | `import cupy` 崩溃（np.float_ / AxisError / NZERO 等不存在） | mcpy 12.0.0（CuPy 12）按 numpy 1.x 写的，与镜像里的 numpy 2.2.6 不兼容 | 用 S3 tarball 安装 mcpy **14.2.0**（numpy2 兼容）覆盖镜像自带的 12.0.0；当前包是 `+b3.9.1.0` 构建 | 沐曦提供 `+b3.10.x` 的 mcpy 14.2.0 构建（3.9.1.0 包实测可用但版本不匹配） |
 | `mooncake/test_mooncake_1p2d_tp2.py` | `cudaIpcOpenMemHandle failed: peer access is not supported`，transfer engine 返回 -1 | MACA 运行时：进程用 CUDA_VISIBLE_DEVICES 藏卡后，打不开源 GPU 的 IPC 句柄（错误码 217） | 所有进程看见全部卡，把本组要用的卡排在可见列表最前面 | 沐曦修复 `mcIpcOpenMemHandle` 的可见性限制 |
 | `lmcache/test_kv_share_lmcache.py` | 首个请求后 EngineCore 崩溃：`memory violation(0x4)` in `calculate_cdf_kernel` | Qwen3-4B 的 generation_config.json 默认 top_p=0.95/top_k=20，触发 MACA 采样内核越界 | 请求里显式加 `top_p=1.0`（或启动加 `--generation-config vllm`） | 沐曦修复 mcPytorch 的 `calculate_cdf_kernel` 越界 bug |
 
@@ -30,45 +30,71 @@ ModuleNotFoundError: numpy.lib.index_tricks / numpy.compat ...
 
 - mcpy 12.0.0 是 CuPy 12 的沐曦移植版，代码按 **numpy 1.x** 的符号名写的；镜像里却是 **numpy 2.2.6**，这些符号被删除/改名/私有化了。
 - **不能靠降级 numpy 解决**：ml_dtypes 0.7.0、tvm_ffi、xgrammar 是按 numpy 2 的 C-API 编译的，且元数据声明 `numpy>=2.0`。降到 1.26 会直接报 C-API 版本错误（0x12 vs 0x11）。
-- 即：一边是 vLLM 0.32 上游栈锁死 numpy 2，一边是沐曦基础设施 mcpy 12 只认 numpy 1，冲突在 Python 属性查找层（不涉及 C-API 硬检查，所以 shim 有效）。
+- 即：一边是 vLLM 0.32 上游栈锁死 numpy 2，一边是沐曦基础设施 mcpy 12 只认 numpy 1。冲突发生在 Python 属性查找层（不涉及 C-API 硬检查），因此既可以用 shim 绕过，也可以直接换成 numpy2 兼容的 mcpy 14.x —— 后者才是正解。
 
-### Workaround（已验证可用）
+### Workaround（实际采用，已验证通过）
 
-用 shim 文件 `/workspace/vllm/code/src/auto_pd_test/numpy2_compat/sitecustomize.py`，在解释器启动时给 numpy 2.2.6 补回 CuPy 12 引用的 36 个符号（标量别名、NaN/Inf/NZERO 等常量、AxisError 等异常类、obj2sctype/safe_eval 等被删函数的重实现、numpy.lib.* 私有化子模块别名、numpy.compat stub 模块等）。
+不用 shim，直接把镜像自带的 mcpy 12.0.0 换成 **numpy2 兼容的 mcpy 14.2.0**（CuPy 13.x 系列，原生支持 numpy 2）。
 
-使用方式（关键：**子进程要能继承 PYTHONPATH**，所以加在 pytest 命令前即可）：
+```bash
+mkdir -p /mnt && cd /mnt   # 或任意放包的目录
+
+# 1) 下载 tarball（-k 跳过内网自签证书校验）
+curl -k -O https://s3api.metax-internal.com/pde-dc-multibuild/build/x86_64/maca/release/3.9.1.0/maca-mcpy-14.2.0+b3.9.1.0-linux-x86_64.tar.xz
+
+# 2) 核对大小不为 0（避免下到错误页）
+ls -la maca-*.tar.xz
+
+# 3) 解压并用官方脚本安装 wheel
+tar -xf maca-mcpy-14.2.0+b3.9.1.0-linux-x86_64.tar.xz
+cd mcpy-*/
+bash ./mxmap-install.sh -i whl
+cd ..
+
+# 4) 确认版本已切换
+python3 -c "import cupy; print(cupy.__version__)"     # 预期 14.2.0
+```
+
+装完**不需要任何 PYTHONPATH / shim**，直接跑测试：
 
 ```bash
 cd /workspace/vllm/code/src/auto_pd_test
-PYTHONPATH=/workspace/vllm/code/src/auto_pd_test/numpy2_compat \
 pytest lmcache/test_lmcache_mp.py -v -s
 ```
 
-自检 shim 是否生效：
+验证 cupy 在 numpy 2.2.6 上能真正执行 kernel：
 
 ```bash
-PYTHONPATH=/workspace/vllm/code/src/auto_pd_test/numpy2_compat \
-python3 -c "import cupy; print(cupy.__version__); print(cupy.arange(8).sum().get())"
-# 预期: 12.0.0 ... 28
+python3 -c "
+import cupy, numpy
+print('cupy', cupy.__version__, '| numpy', numpy.__version__)
+print('kernel sum:', int(cupy.arange(8, dtype=cupy.float32).sum().get()))
+"
+# 预期: cupy 14.2.0 | numpy 2.2.6 / kernel sum: 28
 ```
 
-### 需要反馈给沐曦的问题
+#### 注意事项（重要）
 
-**发布适配 numpy 2 的 mcpy（14.x，CuPy 13.3+ 起原生兼容 numpy 2），且构建后缀必须匹配当前运行时 MACA 3.10.x。**
-
-- mcpy 不在 pip 源上（`pip index versions mcpy` 无结果），只走 S3 tarball + `mxmap-install.sh`，路径形如：
-  `.../maca-mcpy-{VER}+b{MACA_VER}-linux-x86_64.tar.xz`
-- 之前拿到的 `maca-mcpy-14.2.0+b3.9.0.6` 后缀是 3.9 的，**不能用在 3.10 运行时上**，需要 `+b3.10.x` 的构建。
-
-**装上官方 numpy2 兼容版后，shim 必须清理**，避免污染环境：
+- **这个包是按 MACA 3.9.1.0 构建的**（后缀 `+b3.9.1.0`），而集群当前运行时是 **3.10.x**，版本不匹配。实测能正常导入并跑通 LMCache MP 测试，但属于"能用、非官方配套"的状态，**长期应替换为 `+b3.10.x` 构建**。
+- 装新版后如果之前用过 `numpy2_compat` shim，**必须删掉**，否则 sitecustomize 仍会在启动时改 numpy，掩盖真实环境问题：
 
 ```bash
 rm -rf /workspace/vllm/code/src/auto_pd_test/numpy2_compat
-# 检查并移除 shell 配置里可能残留的 PYTHONPATH 注入
-grep -rn numpy2_compat ~/.bashrc ~/.zshrc /opt/conda/etc/conda/activate.d 2>/dev/null
-# 不带 shim 验证
-python3 -c "import cupy; print(cupy.__version__); print(cupy.arange(4).sum().get())"
+grep -rn numpy2_compat ~/.bashrc ~/.zshrc /opt/conda/etc/conda/activate.d 2>/dev/null   # 有残留就删掉对应行
+unset PYTHONPATH
 ```
+
+- 备选方案（早期用过、现已不推荐）：`numpy2_compat/sitecustomize.py` shim，启动时给 numpy 2.2.6 补回 CuPy 12 引用的 36 个符号（标量别名、NaN/NZERO 常量、AxisError、obj2sctype、numpy.lib.* 私有化子模块别名、numpy.compat stub 等），靠 `PYTHONPATH` 注入生效。它只绕过 Python 属性查找层，不解决包本身不兼容，仅在没有新版 mcpy 时应急。
+
+### 需要反馈给沐曦的问题
+
+**mcpy 14.2.0（numpy2 兼容）已有，但缺少与当前运行时匹配的构建：请提供 `+b3.10.x` 的 `maca-mcpy-14.2.0` tarball。**
+
+- 集群运行时为 MACA 3.10.x，目前能拿到的 14.2.0 包是 `+b3.9.1.0` 后缀，版本不匹配；实测可用，但不保证长期稳定/覆盖全部算子路径。
+- mcpy 不在 pip 源上（`pip index versions mcpy` 无结果），只走 S3 tarball + `mxmap-install.sh`，路径形如：
+  `.../maca/release/{MACA_VER}/maca-mcpy-{VER}+b{MACA_VER}-linux-x86_64.tar.xz`
+- 建议内部建立一张"运行时 MACA 版本 ↔ mcpy numpy2 兼容版本"的对应表，避免用户自行试包。
+- 镜像层面：vllm-metax 0.32 镜像自带 mcpy 12.0.0 + numpy 2.2.6 的组合本身是矛盾的（mcpy 12 只支持 numpy 1.x），建议直接在镜像里预装 14.2.0 并锁定 numpy 2 对应版本，从根上消除这个冲突。
 
 ---
 
@@ -177,6 +203,6 @@ response = client.completions.create(
 
 ## 附：给沐曦的反馈清单（可直接拆成 3 个 issue）
 
-1. **mcpy numpy 2 兼容**：请提供 mcpy 14.x（numpy2 兼容）且 `+b3.10.x` 构建后缀的 tarball；当前 mcpy 12.0.0 与镜像自带 numpy 2.2.6 不兼容，而 numpy 无法降级（ml_dtypes/tvm_ffi/xgrammar 锁死 numpy 2）。
+1. **mcpy numpy 2 兼容 + 版本匹配**：镜像自带 mcpy 12.0.0 与 numpy 2.2.6 冲突（而 numpy 无法降级，ml_dtypes/tvm_ffi/xgrammar 锁死 numpy 2）。当前用 `maca-mcpy-14.2.0+b3.9.1.0` 临时解决，但运行时是 MACA 3.10.x，请提供 `+b3.10.x` 构建，并建议镜像直接预装。
 2. **`mcIpcOpenMemHandle` 可见性限制**：CUDA_VISIBLE_DEVICES 藏卡后跨卡 IPC 打开失败（217），与 CUDA 语义不符，阻断 Mooncake PD 分离的正常 GPU 分组部署。附诊断脚本输出。
 3. **`calculate_cdf_kernel` 越界**：top_p/top_k 采样路径 memory violation，引擎进程崩溃。附 vLLM 实例日志中的 kernel 名与 trap 信息。
