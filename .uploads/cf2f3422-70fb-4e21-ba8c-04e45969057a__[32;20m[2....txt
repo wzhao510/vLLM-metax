@@ -1,0 +1,99 @@
+[32;20m[2026-12-11 19:06:35,425] LMCache INFO:[0m num_layer: 36, chunk_size: 256, num_kv_head (per gpu): 8, head_size: 128, hidden_dim (D) for KV (per gpu): 1024, use mla: False, kv shape: (36, 2, 256, 8, 128), num_draft_layers: 0 [3m(vllm_service_factory.py:111:lmcache.integration.vllm.vllm_service_factory)[0m
+[31;20m[2026-12-11 19:06:35,425] LMCache ERROR:[0m vLLM is not available but tried to query kv cache layout information, cannot get KV cache layout [3m(utils.py:68:lmcache.integration.vllm.utils)[0m
+[32;20m[2026-12-11 19:06:35,425] LMCache INFO:[0m Creating LMCacheEngine instance vllm-instance [3m(cache_engine.py:2109:lmcache.v1.cache_engine)[0m
+[32;20m[2026-12-11 19:06:35,425] LMCache INFO:[0m NUMA mapping for instance vllm-instance: None [3m(cache_engine.py:2112:lmcache.v1.cache_engine)[0m
+[33;20m[2026-12-11 19:06:35,425] LMCache WARNING:[0m Could not load 'builtin' from vLLM. Using builtin hash. This may cause inconsistencies in distributed caching. [3m(token_database.py:162:lmcache.v1.token_database)[0m
+[32;20m[2026-12-11 19:06:35,425] LMCache INFO:[0m Initialized NONE_HASH=-48835840493972845 from vLLM (>= PR#20511) [3m(token_database.py:100:lmcache.v1.token_database)[0m
+[32;20m[2026-12-11 19:06:35,425] LMCache INFO:[0m Using hash algorithm: builtin [3m(token_database.py:110:lmcache.v1.token_database)[0m
+[32;20m[2026-12-11 19:06:35,428] LMCache INFO:[0m Creating LMCacheEngine with config: {'chunk_size': 256, 'local_cpu': True, 'max_local_cpu_size': 9.0, 'local_cpu_use_hugepages': False, 'reserve_local_cpu_size': 0.0, 'local_disk': None, 'local_disk_path_sharding': 'by_gpu', 'max_local_disk_size': 0.0, 'remote_url': None, 'remote_serde': 'naive', 'use_layerwise': False, 'save_decode_cache': False, 'pre_caching_hash_algorithm': 'builtin', 'enable_blending': False, 'blend_recompute_ratios': None, 'blend_thresholds': None, 'blend_check_layers': None, 'blend_min_tokens': 256, 'blend_special_str': ' # # ', 'retrieve_locations': None, 'store_location': None, 'enable_p2p': True, 'p2p_host': 'localhost', 'p2p_init_ports': [8200], 'p2p_lookup_ports': [8201], 'mp_host': None, 'mp_port': 5555, 'enable_controller': True, 'lmcache_instance_id': 'lmcache_instance_1', 'controller_pull_url': 'localhost:19300', 'controller_reply_url': 'localhost:19400', 'lmcache_worker_ports': [8500], 'lmcache_worker_ids': None, 'lmcache_worker_heartbeat_delay_time': 10, 'lmcache_worker_heartbeat_time': None, 'enable_pd': False, 'pd_role': None, 'pd_buffer_size': None, 'pd_buffer_device': None, 'pd_peer_host': None, 'pd_peer_init_port': None, 'pd_peer_alloc_port': None, 'pd_peer_query_port': None, 'pd_proxy_host': None, 'pd_proxy_port': None, 'pd_allocation_timeout_sec': inf, 'pd_shutdown_timeout_sec': 5.0, 'pd_condition_poll_interval_sec': 0.005, 'pd_max_prefill_len': 0, 'pd_backend_mode': 'async', 'pd_skip_proxy_notification': False, 'pd_bidirectional': False, 'transfer_channel': 'nixl', 'nixl_backends': None, 'nixl_buffer_size': None, 'nixl_buffer_device': None, 'gds_path': None, 'gds_path_sharding': 'by_gpu', 'gds_buffer_size': None, 'maru_path': None, 'maru_pool_size': 4.0, 'use_gds': True, 'gds_backend': 'cufile', 'audit_actual_remote_url': None, 'internal_api_server_host': '0.0.0.0', 'extra_config': {'lookup_backoff_time': 0.001}, 'save_unfull_chunk': False, 'blocking_timeout_secs': 10, 'external_lookup_client': None, 'py_enable_gc': True, 'cache_policy': 'LRU', 'numa_mode': None, 'enable_async_loading': True, 'internal_api_server_enabled': False, 'internal_api_server_port_start': 6999, 'priority_limit': None, 'internal_api_server_include_index_list': None, 'internal_api_server_socket_path_prefix': None, 'runtime_plugin_locations': None, 'storage_plugins': None, 'remote_storage_plugins': None, 'lookup_timeout_ms': 3000, 'min_retrieve_tokens': 0, 'hit_miss_ratio': None, 'lookup_server_worker_ids': None, 'enable_scheduler_bypass_lookup': False, 'script_allowed_imports': None, 'enable_lazy_memory_allocator': False, 'lazy_memory_initial_ratio': 0.2, 'lazy_memory_expand_trigger_ratio': 0.5, 'lazy_memory_step_ratio': 0.1, 'lazy_memory_safe_size': 0.0, 'enable_chunk_statistics': False, 'chunk_statistics_auto_start_statistics': False, 'chunk_statistics_auto_exit_timeout_hours': 0.0, 'chunk_statistics_auto_exit_target_unique_chunks': 0, 'chunk_statistics_strategy': 'memory_bloom_filter', 'enable_kv_events': False, 'use_gpu_connector_v3': False, 'pin_timeout_sec': 300, 'pin_check_interval_sec': 30, 'remote_config_url': None, 'app_id': None, 'enable_hidden_state_cache': False, 'max_hidden_state_cpu_size': 2.0, 'hidden_state_layers': None, 'hidden_states_retrieve_mode': 'prefix_strict'} [3m(cache_engine.py:109:lmcache.v1.cache_engine)[0m
+[32;20m[2026-12-11 19:06:35,430] LMCache INFO:[0m Reply socket established at *:8500 [3m(worker.py:177:lmcache.v1.cache_controller.worker)[0m
+[32;20m[2026-12-11 19:06:35,430] LMCache INFO:[0m KV events are disabled. [3m(cache_engine.py:188:lmcache.v1.cache_engine)[0m
+[32;20m[2026-12-11 19:06:35,430] LMCache INFO:[0m Initializing usage context. [3m(context.py:171:lmcache.usage_telemetry.context)[0m
+[32;20m[2026-12-11 19:06:35,430] LMCache INFO:[0m Registering lmcache instance-worker: ('lmcache_instance_1', 0) [3m(worker.py:199:lmcache.v1.cache_controller.worker)[0m
+[1m[2026-12-11 19:06:35,431] LMCache DEBUG:[0m Registered PeriodicThread: PinMonitor-thread [3m(periodic_thread.py:472:lmcache.v1.periodic_thread)[0m
+[32;20m[2026-12-11 19:06:35,431] LMCache INFO:[0m PeriodicThread PinMonitor-thread entering main loop (interval=30.0s) [3m(periodic_thread.py:304:lmcache.v1.periodic_thread)[0m
+[1m[2026-12-11 19:06:35,431] LMCache DEBUG:[0m PinMonitor check: pinned_objects=0, timeout_objects=0, force_unpin_success=0 [3m(pin_monitor.py:159:lmcache.v1.pin_monitor)[0m
+[32;20m[2026-12-11 19:06:35,431] LMCache INFO:[0m Started PeriodicThread: PinMonitor-thread (level=critical, interval=30.0s, init_wait=0.0s) [3m(periodic_thread.py:248:lmcache.v1.periodic_thread)[0m
+[32;20m[2026-12-11 19:06:35,431] LMCache INFO:[0m PinMonitor started [3m(pin_monitor.py:223:lmcache.v1.pin_monitor)[0m
+[32;20m[2026-12-11 19:06:35,722] LMCache INFO:[0m No dedicated heartbeat_url provided by controller [3m(worker.py:241:lmcache.v1.cache_controller.worker)[0m
+[32;20m[2026-12-11 19:06:35,723] LMCache INFO:[0m Starting lmcache worker 0for instance lmcache_instance_1 [3m(worker.py:638:lmcache.v1.cache_controller.worker)[0m
+[1m[2026-12-11 19:06:35,725] LMCache DEBUG:[0m Base URL: /tmp, Engine: a1da2285-5196-4089-b201-255c33469e8d, Service Name: lookup_worker, RPC Port: 0 [3m(rpc_utils.py:161:lmcache.v1.rpc_utils)[0m
+[1m[2026-12-11 19:06:35,725] LMCache DEBUG:[0m Base URL: /tmp, Engine: a1da2285-5196-4089-b201-255c33469e8d, Service Name: lookup_scheduler, RPC Port: 0 [3m(rpc_utils.py:161:lmcache.v1.rpc_utils)[0m
+[32;20m[2026-12-11 19:06:35,725] LMCache INFO:[0m lmcache lookup server start with scheduler socket path /tmp/engine_a1da2285-5196-4089-b201-255c33469e8d_service_lookup_scheduler_lmcache_rpc_port_0, worker socket path /tmp/engine_a1da2285-5196-4089-b201-255c33469e8d_service_lookup_worker_lmcache_rpc_port_0 [3m(lmcache_async_lookup_client.py:342:lmcache.v1.lookup_client.lmcache_async_lookup_client)[0m
+[1m[2026-12-11 19:06:35,727] LMCache DEBUG:[0m Base URL: /tmp, Engine: a1da2285-5196-4089-b201-255c33469e8d, Service Name: offload, RPC Port: 100 [3m(rpc_utils.py:161:lmcache.v1.rpc_utils)[0m
+[32;20m[2026-12-11 19:06:35,728] LMCache INFO:[0m Internal API server disabled. internal_api_server_enabled=False, port_offset=1, port=7000, socket_path=None, include_index_list=None [3m(api_server.py:67:lmcache.v1.internal_api_server.api_server)[0m
+[32;20m[2026-12-11 19:06:35,728] LMCache INFO:[0m LMCache initialized for role KVConnectorRole.WORKER with version NA-NA, vllm version 0.33.0, lmcache cache_engine metadata: LMCacheMetadata(model_name='/mxstorage/pde_ai/models/llm/Qwen/Qwen3-4B', world_size=1, local_world_size=1, worker_id=0, local_worker_id=0, kv_dtype=torch.bfloat16, kv_shape=(36, 2, 256, 8, 128), use_mla=False, role='worker', served_model_name='/mxstorage/pde_ai/models/llm/Qwen/Qwen3-4B', chunk_size=256, kv_layer_groups_manager=None, engine_id='a1da2285-5196-4089-b201-255c33469e8d', kv_connector_extra_config={}) [3m(vllm_v1_adapter.py:492:lmcache.integration.vllm.vllm_v1_adapter)[0m
+[32;20m[2026-12-11 19:06:35,732] LMCache INFO:[0m Registering KV caches [3m(vllm_v1_adapter.py:755:lmcache.integration.vllm.vllm_v1_adapter)[0m
+[32;20m[2026-12-11 19:06:35,732] LMCache INFO:[0m Post initializing LMCacheEngine [3m(cache_engine.py:303:lmcache.v1.cache_engine)[0m
+[32;20m[2026-12-11 19:06:35,732] LMCache INFO:[0m Initialize storage manager on rank 0, use layerwise: False,save only first rank: False [3m(cache_engine.py:315:lmcache.v1.cache_engine)[0m
+[32;20m[2026-12-11 19:06:35,732] LMCache INFO:[0m Initializing LRUCachePolicy [3m(lru.py:22:lmcache.v1.storage_backend.cache_policy.lru)[0m
+[32;20m[2026-12-11 19:06:35,732] LMCache INFO:[0m NUMA mapping None [3m(local_cpu_backend.py:380:lmcache.v1.storage_backend.local_cpu_backend)[0m
+[32;20m[2026-12-11 19:06:35,732] LMCache INFO:[0m Auto align cpu size bytes, origin: 9663676416, aligned: 9663676416, chunk size: 37748736 [3m(local_cpu_backend.py:409:lmcache.v1.storage_backend.local_cpu_backend)[0m
+[32;20m[2026-12-11 19:06:36,883] LMCache INFO:[0m Paged tensor memory allocator initialized, shapes: [torch.Size([2, 36, 256, 1024])], dtypes: [torch.bfloat16], align bytes: 37748736 [3m(paged_tensor_memory_allocator.py:108:lmcache.v1.memory_management)[0m
+2026-12-11 19:06:37 NIXL INFO    _api.py:361 Backend UCX was instantiated
+2026-12-11 19:06:37 NIXL INFO    _api.py:251 Initialized NIXL agent: ebd98f89-c882-4a40-b864-67fb78deb90a
+[1796987198.229670] [pde-ai-10-0-96-31:35577:0]           ib_md.c:302  UCX  ERROR ibv_reg_mr(address=0x71aa18000000, length=9663676416, access=0xf) failed: Invalid argument
+[1796987198.229703] [pde-ai-10-0-96-31:35577:0]          ucp_mm.c:82   UCX  ERROR failed to register address 0x71aa18000000 (host) length 9663676416 on md[0]=mlx5_0: Input/output error (md supports: host|maca|maca-managed)
+E1211 19:06:38.229711   35577 ucx_utils.cpp:577] Failed to ucp_mem_map: Input/output error
+E1211 19:06:38.229746   35577 nixl_agent.cpp:472] registerMem: registration failed for the specified or all potential backends
+[31;20m[2026-12-11 19:06:38,231] LMCache ERROR:[0m LMCacheEngine marked as init failed: Traceback (most recent call last):
+  File "/opt/conda/lib/python3.12/site-packages/lmcache/v1/manager.py", line 208, in post_init
+    self._lmcache_engine.post_init(async_lookup_server=async_lookup_server)
+  File "/opt/conda/lib/python3.12/site-packages/lmcache/v1/cache_engine.py", line 324, in post_init
+    self.storage_manager = StorageManager(
+                           ^^^^^^^^^^^^^^^
+  File "/opt/conda/lib/python3.12/site-packages/lmcache/v1/storage_backend/storage_manager.py", line 251, in __init__
+    self.create_backends()
+  File "/opt/conda/lib/python3.12/site-packages/lmcache/v1/storage_backend/storage_manager.py", line 1282, in create_backends
+    new_backends = CreateStorageBackends(
+                   ^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/conda/lib/python3.12/site-packages/lmcache/v1/storage_backend/__init__.py", line 195, in CreateStorageBackends
+    p2p_backend = P2PBackend(
+                  ^^^^^^^^^^^
+  File "/opt/conda/lib/python3.12/site-packages/lmcache/v1/storage_backend/p2p_backend.py", line 227, in __init__
+    self.transfer_channel = CreateTransferChannel(
+                            ^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/conda/lib/python3.12/site-packages/lmcache/v1/transfer_channel/__init__.py", line 52, in CreateTransferChannel
+    transfer_channel = NixlChannel(
+                       ^^^^^^^^^^^^
+  File "/opt/conda/lib/python3.12/site-packages/lmcache/v1/transfer_channel/nixl_channel.py", line 87, in __init__
+    self.nixl_wrapper = NixlAgentWrapper(
+                        ^^^^^^^^^^^^^^^^^
+  File "/opt/conda/lib/python3.12/site-packages/lmcache/v1/transfer_channel/nixl_channel.py", line 676, in __init__
+    nixl_agent.register_memory(reg_descs)
+  File "/opt/conda/lib/python3.12/site-packages/nixl/_api.py", line 384, in register_memory
+    self.agent.registerMem(reg_descs, handle_list)
+nixl._bindings.nixlBackendError: NIXL_ERR_BACKEND
+ [3m(cache_engine.py:297:lmcache.v1.cache_engine)[0m
+[31;20m[2026-12-11 19:06:38,231] LMCache ERROR:[0m Failed during post_init: Traceback (most recent call last):
+  File "/opt/conda/lib/python3.12/site-packages/lmcache/v1/manager.py", line 208, in post_init
+    self._lmcache_engine.post_init(async_lookup_server=async_lookup_server)
+  File "/opt/conda/lib/python3.12/site-packages/lmcache/v1/cache_engine.py", line 324, in post_init
+    self.storage_manager = StorageManager(
+                           ^^^^^^^^^^^^^^^
+  File "/opt/conda/lib/python3.12/site-packages/lmcache/v1/storage_backend/storage_manager.py", line 251, in __init__
+    self.create_backends()
+  File "/opt/conda/lib/python3.12/site-packages/lmcache/v1/storage_backend/storage_manager.py", line 1282, in create_backends
+    new_backends = CreateStorageBackends(
+                   ^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/conda/lib/python3.12/site-packages/lmcache/v1/storage_backend/__init__.py", line 195, in CreateStorageBackends
+    p2p_backend = P2PBackend(
+                  ^^^^^^^^^^^
+  File "/opt/conda/lib/python3.12/site-packages/lmcache/v1/storage_backend/p2p_backend.py", line 227, in __init__
+    self.transfer_channel = CreateTransferChannel(
+                            ^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/conda/lib/python3.12/site-packages/lmcache/v1/transfer_channel/__init__.py", line 52, in CreateTransferChannel
+    transfer_channel = NixlChannel(
+                       ^^^^^^^^^^^^
+  File "/opt/conda/lib/python3.12/site-packages/lmcache/v1/transfer_channel/nixl_channel.py", line 87, in __init__
+    self.nixl_wrapper = NixlAgentWrapper(
+                        ^^^^^^^^^^^^^^^^^
+  File "/opt/conda/lib/python3.12/site-packages/lmcache/v1/transfer_channel/nixl_channel.py", line 676, in __init__
+    nixl_agent.register_memory(reg_descs)
+  File "/opt/conda/lib/python3.12/site-packages/nixl/_api.py", line 384, in register_memory
+    self.agent.registerMem(reg_descs, handle_list)
+nixl._bindings.nixlBackendError: NIXL_ERR_BACKEND
+. System will operate in degraded mode (recompute). [3m(manager.py:235:lmcache.v1.manager)[0m
+(EngineCore pid=35577) INFO 12-11 19:06:38 [kernel_warmup.py:179] JIT kernel warmup starting.
+(EngineCore pid=35577) INFO 12-11 19:06:38 [kernel_warmup.py:192] JIT kernel warmup finished in 0.00s.
+(EngineCore pid=35577) INFO 12-11 19:06:38 [kernel_warmup.py:270] Skipping FlashInfer autotune because it is disabled.
